@@ -15,6 +15,7 @@ export default defineConfig({
         "connect-src 'none'",
         "frame-src 'none'",
         "img-src 'self'",
+        "media-src 'self'",
         "font-src 'self'",
       ],
       scriptDirective: {

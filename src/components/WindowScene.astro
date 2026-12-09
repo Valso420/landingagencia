@@ -1,0 +1,8 @@
+---
+interface Props { hero?: boolean }
+const { hero = false } = Astro.props;
+---
+<img class="window-media" data-window-poster src="/media/airplane-window-day.webp" alt=""
+  width="1080" height="1440" loading={hero ? 'eager' : 'lazy'} fetchpriority={hero ? 'high' : 'low'} />
+{hero && <video class="window-media" data-solar-video data-src="/media/airplane-window-solar.mp4"
+  width="1080" height="1440" muted playsinline preload="auto" disablepictureinpicture hidden></video>}

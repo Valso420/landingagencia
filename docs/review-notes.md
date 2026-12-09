@@ -34,16 +34,9 @@ The menu opens and closes with sequential opacity fades over the stationary back
 
 On region panels, destination covers and the contact screen, the menu keeps the active screen's photograph and crop at the same 22% opacity. Background images opt in with `data-menu-background`; inline photographs and cards do not replace the window fallback on solid screens.
 
-## Window and requested exports
+## Window video
 
-The supplied window asset is a provisional AI-generated image with the frame, wing, sky and clouds flattened together. Moving that photograph would move the cabin or duplicate the wing. This version keeps the image still and applies solar lighting through an aligned interior mask. No decorative cloud animation or pause control is needed for this static image. Reduced-motion preferences retain the current light and remove transitions.
-
-Cloud movement requires these aligned layers:
-
-1. A foreground containing the cabin/window frame and wing, with transparency through the exterior area.
-2. A clean background containing only sky and clouds, with no wing or cabin.
-
-Both exports must use the same canvas dimensions, crop, scale and alignment as the current composition. Cloud motion must remain behind the foreground. A future looping animation needs a discreet pause control and must stop for reduced motion.
+The home hero uses a local 1080 by 1440 H.264 video at 25 fps. Its 3:4 composition extends the cabin wall on either side of the original 2:3 window photograph. The media and its stills share the same height and center so the window and wing retain the approved alignment. The hero seeks to the current solar frame. The menu uses a still from the same phase and does not load a second video.
 
 ## Asset provenance
 
@@ -54,7 +47,7 @@ Assets are stored locally. The supplied design identifies these editorial photo 
 | Kyoto / Japan | [Unsplash photo-1493976040374-85c8e12f0c0e](https://images.unsplash.com/photo-1493976040374-85c8e12f0c0e) |
 | Porto / Portugal | [Unsplash photo-1555881400-74d7acaacd8b](https://images.unsplash.com/photo-1555881400-74d7acaacd8b) |
 | Cinque Terre / Italy | [Unsplash photo-1516483638261-f4dbaf036963](https://images.unsplash.com/photo-1516483638261-f4dbaf036963) |
-| Airplane window | Provisional AI-generated image supplied with the design; no separate source or layers confirmed |
+| Airplane window | Supplied window photograph and MAGI-2 video. The four phase stills in `public/media/` are frames from the final MP4. |
 
 Montserrat and Instrument Sans are served locally from `public/fonts/`, including Latin and extended Latin subsets and their OFL licenses. The travel-planning, Thailand, Vietnam, Indonesia, Peru and Mexico photos are supplied editorial images. Additional original-source attribution was not provided. The Patagonia, Iguazú, Río de Janeiro, Florianópolis, Nueva York, Miami, Punta Cana and Cancún photographs were exported from the supplied design, whose original photography sources were not provided. Confirm permission to use supplied/generated assets and retain required credits and legitimate provenance. Source URLs identify the design's references; they do not constitute a rights review. Inspect new assets for private metadata before committing them.
 

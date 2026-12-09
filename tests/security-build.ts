@@ -83,6 +83,17 @@ test('built pages enforce the static-site privacy policy', async context => {
     await context.test(relative(outputDirectory, path), async () => {
       const html = await readFile(path, 'utf8');
       const tags = tagsFrom(html);
+      const videos = tags.filter(tag => tag.name === 'video');
+      if (path === join(outputDirectory, 'index.html')) {
+        assert.equal(videos.length, 1, 'The home hero uses a single video.');
+        const attributes = videos[0]!.attributes;
+        assert.equal(attributes.get('data-src'), '/media/airplane-window-solar.mp4');
+        assert.ok(files.includes(join(outputDirectory, 'media', 'airplane-window-solar.mp4')));
+        assert.ok(!attributes.has('src') && !attributes.has('autoplay') && !attributes.has('loop'), 'The solar clock controls media loading and playback.');
+        assert.ok(!tags.some(tag => tag.attributes.has('data-phase-picker')), 'Manual phase previews are development-only.');
+      } else {
+        assert.equal(videos.length, 0, 'Internal pages use a still for the window backdrop.');
+      }
       const policies = tags.filter(tag => tag.name === 'meta' && tag.attributes.get('http-equiv')?.toLowerCase() === 'content-security-policy');
       assert.equal(policies.length, 1, 'Each page must have one CSP meta element.');
       const policy = policies[0]!;
@@ -90,7 +101,7 @@ test('built pages enforce the static-site privacy policy', async context => {
       for (const name of ['default-src', 'base-uri', 'form-action', 'connect-src', 'object-src', 'frame-src', 'script-src-attr', 'style-src-attr']) {
         assert.deepEqual(directives.get(name), ["'none'"], `${name} must deny unused capabilities.`);
       }
-      for (const name of ['img-src', 'font-src']) {
+      for (const name of ['img-src', 'font-src', 'media-src']) {
         assert.deepEqual(directives.get(name), ["'self'"], `${name} must allow only local resources.`);
       }
       for (const name of ['script-src', 'style-src']) {
@@ -118,7 +129,7 @@ test('built pages enforce the static-site privacy policy', async context => {
       assert.equal(referrers[0]!.attributes.get('content'), 'no-referrer');
       for (const tag of tags) {
         assert.ok(![...tag.attributes.keys()].some(name => /^on[a-z]+$/.test(name)), 'Inline event handlers must not be emitted.');
-        for (const name of ['src', 'poster', ...(tag.name === 'link' ? ['href'] : [])]) {
+        for (const name of ['src', 'poster', ...(tag.name === 'video' ? ['data-src'] : []), ...(tag.name === 'link' ? ['href'] : [])]) {
           const value = tag.attributes.get(name);
           if (value !== undefined) assert.ok(value.startsWith('/') && !value.startsWith('//'), `Resource must be same-origin: ${tag.name}[${name}]=${value}`);
         }

@@ -72,9 +72,17 @@ In development, use the phase selector or these URLs:
 | `/?fase=noche` | Night |
 | `/` or `/?fase=auto` | Automatic |
 
-Production ignores `fase`. Automatic mode uses SunCalc 2.1.1 solar position at the current absolute instant and fixed Buenos Aires coordinates (`-34.60, -58.38`), independent of the phone's configured time zone. It interpolates lighting, refreshes when the page opens or returns to view, and updates every three minutes while visible. See [the solar API](https://github.com/mourner/suncalc).
+Production ignores `fase`. The home background uses a silent 12-second MP4. SunCalc maps the current instant to a video frame using the solar events for Buenos Aires (`-34.60, -58.38`), independently of the visitor's time zone. The clip advances on this solar schedule. The development panel also links to the complete video at its original speed.
 
-The window is a flattened provisional image. Only the window interior changes light; the wing and cabin remain still. Reduced-motion preferences disable visual transitions. With JavaScript disabled, the hero retains a stable daytime image and a working destinations link. See [design and verification notes](docs/review-notes.md) for asset provenance and the layered export needed before adding cloud movement.
+| Buenos Aires solar event | Video position |
+| --- | ---: |
+| Solar noon | 0.00 s |
+| Sunset | 3.52 s |
+| Astronomical night | 6.48 s |
+| Sunrise | 8.48 s |
+| End of morning golden hour | 11.52 s |
+
+The hero refreshes when it returns to view and checks the clock every ten seconds while visible. Reduced-motion mode and the menu use stills extracted from the MP4. If the video fails, the current phase remains visible. Without JavaScript the hero keeps the daylight still and the destinations link works.
 
 ## Edit content
 
