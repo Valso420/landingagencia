@@ -5,14 +5,12 @@ export const BUENOS_AIRES = { latitude: -34.6, longitude: -58.38 } as const;
 export const SOLAR_PHASES = ['amanecer', 'dia', 'atardecer', 'noche'] as const;
 export type SolarPhase = (typeof SOLAR_PHASES)[number];
 
-export const SOLAR_VIDEO_CUES = {
-  day: 0,
-  sunset: 3.52,
-  night: 6.48,
-  sunrise: 8.48,
-  restoredDay: 11.52,
-  duration: 12,
-} as const;
+export interface SceneLighting {
+  phase: SolarPhase;
+  night: number;
+  dawn: number;
+  sunset: number;
+}
 
 export const PHASE_LABELS: Record<SolarPhase, string> = {
   amanecer: 'Amanecer',
@@ -21,19 +19,16 @@ export const PHASE_LABELS: Record<SolarPhase, string> = {
   noche: 'Noche',
 };
 
+const PREVIEW_LIGHTING: Record<SolarPhase, SceneLighting> = {
+  amanecer: { phase: 'amanecer', night: 0.35, dawn: 1, sunset: 0 },
+  dia: { phase: 'dia', night: 0, dawn: 0, sunset: 0 },
+  atardecer: { phase: 'atardecer', night: 0.35, dawn: 0, sunset: 1 },
+  noche: { phase: 'noche', night: 1, dawn: 0, sunset: 0 },
+};
+
 function smoothstep(start: number, end: number, value: number): number {
   const fraction = Math.max(0, Math.min(1, (value - start) / (end - start)));
   return fraction * fraction * (3 - 2 * fraction);
-}
-
-export function getVideoPhase(time: number): SolarPhase {
-  if (!Number.isFinite(time) || time < 0 || time > SOLAR_VIDEO_CUES.duration) {
-    throw new RangeError('A video time between zero and twelve seconds is required.');
-  }
-  if (time < 2 || time >= 11) return 'dia';
-  if (time < 5.52) return 'atardecer';
-  if (time < 7.52) return 'noche';
-  return 'amanecer';
 }
 
 function eventTime(event: Date | null): number {
@@ -43,50 +38,58 @@ function eventTime(event: Date | null): number {
   return event.getTime();
 }
 
-export function getAutomaticVideoTime(date: Date): number {
+export function getSceneLighting(date: Date, requestedPhase: string | null = null, development = false): SceneLighting {
   const instant = date.getTime();
   if (!Number.isFinite(instant)) throw new RangeError('A valid date is required.');
+
+  if (development && SOLAR_PHASES.some(phase => phase === requestedPhase)) {
+    return { ...PREVIEW_LIGHTING[requestedPhase as SolarPhase] };
+  }
 
   const { latitude, longitude } = BUENOS_AIRES;
   const day = 24 * 60 * 60_000;
   const current = getTimes(date, latitude, longitude);
   const noon = eventTime(current.solarNoon);
+  // Use a solar-noon cycle so neither the visitor's timezone nor civil midnight
+  // changes which evening and morning belong to this instant.
   const evening = instant >= noon ? current : getTimes(new Date(noon - day), latitude, longitude);
   const morning = instant < noon ? current : getTimes(new Date(noon + day), latitude, longitude);
+  const goldenHour = eventTime(evening.goldenHour);
+  const sunset = eventTime(evening.sunset);
+  const dusk = eventTime(evening.dusk);
+  const dawn = eventTime(morning.dawn);
+  const sunrise = eventTime(morning.sunrise);
+  const goldenHourEnd = eventTime(morning.goldenHourEnd);
 
-  // Solar noon crosses the video's daylight seam. Absolute solar instants keep
-  // the timeline independent of the visitor's timezone and civil midnight.
-  const anchors: Array<[number, number]> = [
-    [eventTime(evening.solarNoon), SOLAR_VIDEO_CUES.day],
-    [eventTime(evening.goldenHour), 2],
-    [eventTime(evening.sunset), SOLAR_VIDEO_CUES.sunset],
-    [eventTime(evening.dusk), 5.52],
-    [eventTime(evening.night), SOLAR_VIDEO_CUES.night],
-    [eventTime(morning.nightEnd), SOLAR_VIDEO_CUES.night],
-    [eventTime(morning.dawn), 7.52],
-    [eventTime(morning.sunrise), SOLAR_VIDEO_CUES.sunrise],
-    [eventTime(morning.goldenHourEnd), SOLAR_VIDEO_CUES.restoredDay],
-    [eventTime(morning.solarNoon), SOLAR_VIDEO_CUES.duration],
-  ];
-
-  for (let index = 1; index < anchors.length; index++) {
-    const [end, endTime] = anchors[index];
-    if (instant <= end) {
-      const [start, startTime] = anchors[index - 1];
-      return startTime + smoothstep(start, end, instant) * (endTime - startTime);
-    }
-  }
-  return SOLAR_VIDEO_CUES.day;
-}
-
-export function getSceneVideoTime(date: Date, requestedPhase: string | null = null, development = false): number {
-  if (development && SOLAR_PHASES.some((phase) => phase === requestedPhase)) {
+  if (instant >= goldenHour && instant < dusk) {
+    const beforeSunset = instant <= sunset;
+    const progress = beforeSunset
+      ? smoothstep(goldenHour, sunset, instant)
+      : smoothstep(sunset, dusk, instant);
     return {
-      amanecer: SOLAR_VIDEO_CUES.sunrise,
-      dia: SOLAR_VIDEO_CUES.day,
-      atardecer: SOLAR_VIDEO_CUES.sunset,
-      noche: SOLAR_VIDEO_CUES.night,
-    }[requestedPhase as SolarPhase];
+      phase: 'atardecer',
+      night: beforeSunset ? 0.35 * progress : 0.35 + 0.65 * progress,
+      dawn: 0,
+      sunset: beforeSunset ? progress : 1 - progress,
+    };
   }
-  return getAutomaticVideoTime(date);
+
+  if (instant >= dusk && instant < dawn) {
+    return { ...PREVIEW_LIGHTING.noche };
+  }
+
+  if (instant >= dawn && instant < goldenHourEnd) {
+    const beforeSunrise = instant <= sunrise;
+    const progress = beforeSunrise
+      ? smoothstep(dawn, sunrise, instant)
+      : smoothstep(sunrise, goldenHourEnd, instant);
+    return {
+      phase: 'amanecer',
+      night: beforeSunrise ? 1 - 0.65 * progress : 0.35 * (1 - progress),
+      dawn: beforeSunrise ? progress : 1 - progress,
+      sunset: 0,
+    };
+  }
+
+  return { ...PREVIEW_LIGHTING.dia };
 }

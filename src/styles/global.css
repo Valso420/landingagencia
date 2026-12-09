@@ -201,16 +201,22 @@ main.native-scroll-bounded { max-height: calc(var(--native-scroll-end) + var(--v
   opacity: .5;
   mask-image: linear-gradient(transparent, #000 4%, #000 93%, transparent);
 }
-/* The 3:4 clip has 64px of additional cabin wall on each side of the 1024px reference. */
-.window-media {
+.window-motion {
   position: absolute;
-  top: 0;
-  left: -6.25%;
-  width: 112.5%;
-  height: 100%;
-  max-width: none;
-  pointer-events: none;
+  right: max(20px, env(safe-area-inset-right));
+  bottom: calc(var(--screen-cta-inset) + 62px);
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid rgb(255 255 255 / 32%);
+  border-radius: 50%;
+  background: rgb(24 24 24 / 58%);
+  color: white;
 }
+.window-motion:hover { background: rgb(24 24 24 / 85%); }
+.window-motion.is-paused .pause-icon, .window-motion:not(.is-paused) .play-icon { display: none; }
 .hero-contrast {
   position: fixed;
   inset: 0 0 auto;
@@ -233,7 +239,7 @@ main.native-scroll-bounded { max-height: calc(var(--native-scroll-end) + var(--v
   pointer-events: none;
 }
 .hero-cta { position: absolute; bottom: var(--screen-cta-inset); left: 50%; transform: translateX(-50%); width: min(calc(100% - 48px), var(--screen-cta-max-width)); min-height: 49px; padding: 0 16px; font-size: 14px; }
-.phase-tools { position: fixed; z-index: 45; right: 12px; bottom: calc(var(--screen-cta-inset) + 60px); background: #252525f2; color: white; border: 1px solid #ffffff40; border-radius: 14px; max-width: calc(100vw - 24px); font-size: 12px; box-shadow: 0 4px 20px #0003; }
+.phase-tools { position: fixed; z-index: 45; left: 12px; bottom: calc(var(--screen-cta-inset) + 60px); background: #252525f2; color: white; border: 1px solid #ffffff40; border-radius: 14px; max-width: calc(100vw - 24px); font-size: 12px; box-shadow: 0 4px 20px #0003; }
 .phase-tools summary { padding: 10px 14px; cursor: pointer; min-height: 40px; }
 .phase-tools summary span { margin-left: 12px; }
 .phase-tools[open] { padding-bottom: 12px; }
@@ -283,6 +289,7 @@ main.native-scroll-bounded { max-height: calc(var(--native-scroll-end) + var(--v
     font-size: clamp(32px, calc(var(--window-scene-height) * .075), 78px);
   }
   .hero-cta { width: 320px; min-height: 52px; border-radius: 28px; }
+  .window-motion { right: var(--content-inset); bottom: calc(var(--screen-cta-inset) + 4px); }
 }
 
 @media (min-width: 760px) and (max-height: 650px) {
@@ -320,7 +327,8 @@ main.native-scroll-bounded { max-height: calc(var(--native-scroll-end) + var(--v
   }
   .hero-contrast { background: linear-gradient(180deg, rgb(0 0 0 / 68%), transparent 25%, transparent 72%, rgb(0 0 0 / 80%)); }
   .window-hero h1 {
-    top: calc(var(--window-scene-height) * .484444);
+    /* Keep the first line clear of the light at the tip of the wing. */
+    top: calc(var(--window-scene-height) * .5 - var(--desktop-window-width) * .0732 + 1.1em);
     width: min(50vw, 720px);
     font-size: clamp(40px, 5vw, 72px);
     line-height: 1.083333;

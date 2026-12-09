@@ -36,7 +36,7 @@ On region panels, destination covers and the contact screen, the menu keeps the 
 
 ## Window video
 
-The home hero uses a local 1080 by 1440 H.264 video at 25 fps. Its 3:4 composition extends the cabin wall on either side of the original 2:3 window photograph. The media and its stills share the same height and center so the window and wing retain the approved alignment. The hero seeks to the current solar frame. The menu uses a still from the same phase and does not load a second video.
+The home hero uses a silent 816 by 1088 H.264 cloud loop at 25 fps. The 3:4 sky occupies a 576 by 768 rectangle starting at (216, 396) in the 1024 by 1536 photograph. The wing and frame share the original canvas. The wingtip light sits near (345, 693). Lighting applies to both the loop and the still fallback. The menu uses the same composition without loading a video.
 
 ## Asset provenance
 
@@ -47,7 +47,7 @@ Assets are stored locally. The supplied design identifies these editorial photo 
 | Kyoto / Japan | [Unsplash photo-1493976040374-85c8e12f0c0e](https://images.unsplash.com/photo-1493976040374-85c8e12f0c0e) |
 | Porto / Portugal | [Unsplash photo-1555881400-74d7acaacd8b](https://images.unsplash.com/photo-1555881400-74d7acaacd8b) |
 | Cinque Terre / Italy | [Unsplash photo-1516483638261-f4dbaf036963](https://images.unsplash.com/photo-1516483638261-f4dbaf036963) |
-| Airplane window | Supplied window photograph and MAGI-2 video. The four phase stills in `public/media/` are frames from the final MP4. |
+| Airplane window | Frame and wing extracted from the supplied photograph. The reconstructed sky is the reference for the silent MAGI-2 cloud loop. |
 
 Montserrat and Instrument Sans are served locally from `public/fonts/`, including Latin and extended Latin subsets and their OFL licenses. The travel-planning, Thailand, Vietnam, Indonesia, Peru and Mexico photos are supplied editorial images. Additional original-source attribution was not provided. The Patagonia, Iguazú, Río de Janeiro, Florianópolis, Nueva York, Miami, Punta Cana and Cancún photographs were exported from the supplied design, whose original photography sources were not provided. Confirm permission to use supplied/generated assets and retain required credits and legitimate provenance. Source URLs identify the design's references; they do not constitute a rights review. Inspect new assets for private metadata before committing them.
 
@@ -74,6 +74,7 @@ No CMS, user accounts, reservations, payments or Vercel administration is part o
 - Check for browser errors or Content Security Policy violations. Confirm unrecognized destination queries are ignored, text is displayed literally and no contact data is submitted.
 - Repeat navigation with the keyboard, including visible focus, menu focus behavior and Escape.
 - Compare the four development lighting presets and automatic mode; confirm production ignores the preset parameter.
+- Check that clouds keep moving across lighting changes. At night check the wingtip pulse, keyboard pause and resume, menu pause and reduced motion. Block the MP4 to check the lit still.
 - Review the full window frame and wing at mobile and desktop sizes, without stretching or losing the frame to cropping.
 - Review with JavaScript disabled and with reduced motion enabled.
 - Review on an actual phone through an explicit LAN command on a trusted network when available; a browser mobile viewport alone does not establish device testing.

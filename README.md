@@ -72,17 +72,9 @@ In development, use the phase selector or these URLs:
 | `/?fase=noche` | Night |
 | `/` or `/?fase=auto` | Automatic |
 
-Production ignores `fase`. The home background uses a silent 12-second MP4. SunCalc maps the current instant to a video frame using the solar events for Buenos Aires (`-34.60, -58.38`), independently of the visitor's time zone. The clip advances on this solar schedule. The development panel also links to the complete video at its original speed.
+Production ignores `fase`. SunCalc uses Buenos Aires (`-34.60, -58.38`) and the current instant, independently of the visitor's time zone. The lighting changes gradually from civil dawn to the end of morning golden hour and from evening golden hour to civil dusk. Warm light peaks at sunrise and sunset. The page checks the clock every 30 seconds while visible and refreshes on return.
 
-| Buenos Aires solar event | Video position |
-| --- | ---: |
-| Solar noon | 0.00 s |
-| Sunset | 3.52 s |
-| Astronomical night | 6.48 s |
-| Sunrise | 8.48 s |
-| End of morning golden hour | 11.52 s |
-
-The hero refreshes when it returns to view and checks the clock every ten seconds while visible. Reduced-motion mode and the menu use stills extracted from the MP4. If the video fails, the current phase remains visible. Without JavaScript the hero keeps the daylight still and the destinations link works.
+The silent cloud video loops at normal speed behind the fixed wing and cabin. The wingtip flash grows more visible as the sky darkens. The pause button stops the flight animation and flash while keeping the solar clock active. Motion stops outside the hero, behind the menu and in hidden tabs. The menu, reduced-motion mode and the video fallback use a still with the same lighting. Without JavaScript the daylight view and destinations link remain available.
 
 ## Edit content
 

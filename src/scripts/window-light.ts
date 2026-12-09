@@ -1,72 +1,29 @@
-import { getSceneVideoTime, getVideoPhase, PHASE_LABELS, SOLAR_VIDEO_CUES, type SolarPhase } from '../lib/solar';
+import { getSceneLighting, PHASE_LABELS } from '../lib/solar';
 
 const scenes = document.querySelectorAll<HTMLElement>('[data-window-scene]');
 
 if (scenes.length) {
-  const video = document.querySelector<HTMLVideoElement>('[data-solar-video]');
-  const posters = document.querySelectorAll<HTMLImageElement>('[data-window-poster]');
   const label = document.querySelector<HTMLElement>('[data-phase-label]');
   const picker = import.meta.env.DEV ? document.querySelector<HTMLSelectElement>('[data-phase-picker]') : null;
-  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-  const posterFiles: Record<SolarPhase, string> = {
-    dia: 'day', atardecer: 'sunset', noche: 'night', amanecer: 'sunrise',
-  };
-  const frameRate = 25;
   let requestedPhase = import.meta.env.DEV ? new URLSearchParams(location.search).get('fase') : null;
-  let visibleHero = false;
-  let targetTime = 0;
   let timer: number | undefined;
 
-  function syncVideo() {
-    if (!video || !visibleHero || document.hidden || reducedMotion.matches || video.error) return;
-    if (!video.hasAttribute('src')) {
-      video.src = video.dataset.src!;
-      return;
-    }
-    if (video.readyState < HTMLMediaElement.HAVE_METADATA || video.seeking) return;
-    if (Math.abs(video.currentTime - targetTime) > 0.005) {
-      // Keep the clip paused. Each frame follows solar time even after a long absence.
-      video.currentTime = targetTime;
-    } else if (video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
-      video.hidden = false;
-    }
-  }
-
   function refreshLighting() {
-    const time = getSceneVideoTime(new Date(), requestedPhase, import.meta.env.DEV);
-    const phase = getVideoPhase(time);
-    const src = `/media/airplane-window-${posterFiles[phase]}.webp`;
-    targetTime = Math.min(Math.round(time * frameRate), SOLAR_VIDEO_CUES.duration * frameRate - 1) / frameRate;
-
+    const light = getSceneLighting(new Date(), requestedPhase, import.meta.env.DEV);
     for (const scene of scenes) {
-      if (scene.dataset.phase === phase) continue;
-      scene.dataset.phase = phase;
-      if (video && scene.contains(video)) video.hidden = true;
+      scene.dataset.phase = light.phase;
+      scene.style.setProperty('--night-light', String(light.night));
+      scene.style.setProperty('--dawn-light', String(light.dawn));
+      scene.style.setProperty('--sunset-light', String(light.sunset));
     }
-    for (const poster of posters) {
-      if (poster.getAttribute('src') !== src) poster.src = src;
-    }
-    if (label) label.textContent = `${PHASE_LABELS[phase]} · Buenos Aires · ${targetTime.toFixed(2).replace('.', ',')} s`;
-    if (video && reducedMotion.matches) video.hidden = true;
-    syncVideo();
+    if (label) label.textContent = `${PHASE_LABELS[light.phase]} · Buenos Aires`;
   }
 
-  function updateVisibility() {
+  function updateClock() {
     window.clearInterval(timer);
-    if (!document.hidden) {
-      refreshLighting();
-      timer = window.setInterval(refreshLighting, visibleHero && !reducedMotion.matches ? 10_000 : 60_000);
-    }
-  }
-
-  if (video) {
-    for (const event of ['loadedmetadata', 'loadeddata', 'seeked']) video.addEventListener(event, syncVideo);
-    video.addEventListener('error', () => { video.hidden = true; });
-    const hero = video.closest('.hero-section')!;
-    new IntersectionObserver(([entry]) => {
-      visibleHero = entry.isIntersecting;
-      updateVisibility();
-    }).observe(hero);
+    if (document.hidden) return;
+    refreshLighting();
+    timer = window.setInterval(refreshLighting, 30_000);
   }
 
   if (picker) {
@@ -81,9 +38,62 @@ if (scenes.length) {
     });
   }
 
-  updateVisibility();
-  reducedMotion.addEventListener('change', updateVisibility);
-  document.addEventListener('visibilitychange', updateVisibility);
-  window.addEventListener('pageshow', updateVisibility);
+  updateClock();
+  document.addEventListener('visibilitychange', updateClock);
+  window.addEventListener('pageshow', updateClock);
   window.addEventListener('pagehide', () => window.clearInterval(timer));
+}
+
+const video = document.querySelector<HTMLVideoElement>('[data-clouds]');
+const toggle = document.querySelector<HTMLButtonElement>('.window-motion');
+
+if (video && toggle) {
+  const hero = video.closest<HTMLElement>('.hero-section')!;
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  const menu = document.querySelector('.menu-toggle');
+  let visible = false;
+  let paused = false;
+
+  const updateMotion = () => {
+    const active = visible && !document.hidden && menu?.getAttribute('aria-expanded') !== 'true';
+    toggle.hidden = reducedMotion.matches || Boolean(video.error);
+    toggle.classList.toggle('is-paused', paused);
+    toggle.setAttribute('aria-label', paused ? 'Reproducir animación de la ventanilla' : 'Pausar animación de la ventanilla');
+    if (!active || paused || toggle.hidden) {
+      video.pause();
+      hero.classList.remove('in-flight');
+      return;
+    }
+
+    if (!video.hasAttribute('src')) video.src = video.dataset.src!;
+    if (!video.paused) return;
+    video.play().catch((error: DOMException) => {
+      // A visibility change can cancel a pending play. A blocked autoplay needs a user gesture.
+      if (error.name === 'AbortError') return;
+      paused = true;
+      updateMotion();
+    });
+  };
+
+  video.addEventListener('playing', () => {
+    video.classList.add('has-frame');
+    hero.classList.add('in-flight');
+  });
+  video.addEventListener('error', () => {
+    video.classList.remove('has-frame');
+    updateMotion();
+  });
+  toggle.addEventListener('click', () => {
+    paused = !paused;
+    updateMotion();
+  });
+  new IntersectionObserver(([entry]) => {
+    visible = entry.isIntersecting;
+    updateMotion();
+  }).observe(hero);
+  if (menu) new MutationObserver(updateMotion).observe(menu, { attributes: true, attributeFilter: ['aria-expanded'] });
+  reducedMotion.addEventListener('change', updateMotion);
+  document.addEventListener('visibilitychange', updateMotion);
+  window.addEventListener('pageshow', updateMotion);
+  window.addEventListener('pagehide', () => video.pause());
 }

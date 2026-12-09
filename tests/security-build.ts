@@ -87,9 +87,15 @@ test('built pages enforce the static-site privacy policy', async context => {
       if (path === join(outputDirectory, 'index.html')) {
         assert.equal(videos.length, 1, 'The home hero uses a single video.');
         const attributes = videos[0]!.attributes;
-        assert.equal(attributes.get('data-src'), '/media/airplane-window-solar.mp4');
-        assert.ok(files.includes(join(outputDirectory, 'media', 'airplane-window-solar.mp4')));
-        assert.ok(!attributes.has('src') && !attributes.has('autoplay') && !attributes.has('loop'), 'The solar clock controls media loading and playback.');
+        assert.equal(attributes.get('data-src'), '/media/clouds.mp4');
+        assert.ok(files.includes(join(outputDirectory, 'media', 'clouds.mp4')));
+        assert.ok(!attributes.has('src') && !attributes.has('autoplay'), 'Load motion only when visible and allowed.');
+        for (const attribute of ['loop', 'muted', 'playsinline']) assert.ok(attributes.has(attribute));
+        for (const asset of ['clouds.webp', 'window-wing.webp', 'window-frame.webp']) {
+          assert.ok(files.includes(join(outputDirectory, 'media', asset)));
+          assert.ok(tags.some(tag => tag.name === 'img' && tag.attributes.get('src') === `/media/${asset}`));
+        }
+        assert.ok(tags.some(tag => tag.name === 'button' && tag.attributes.get('class') === 'window-motion' && tag.attributes.has('aria-label')));
         assert.ok(!tags.some(tag => tag.attributes.has('data-phase-picker')), 'Manual phase previews are development-only.');
       } else {
         assert.equal(videos.length, 0, 'Internal pages use a still for the window backdrop.');

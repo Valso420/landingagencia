@@ -3,83 +3,96 @@ import test from 'node:test';
 import { getTimes } from 'suncalc';
 import {
   BUENOS_AIRES,
-  getAutomaticVideoTime,
-  getSceneVideoTime,
-  getVideoPhase,
+  getSceneLighting,
   SOLAR_PHASES,
-  SOLAR_VIDEO_CUES,
+  type SceneLighting,
 } from '../src/lib/solar';
 
-test('an invalid injected date is rejected explicitly', () => {
-  assert.throws(() => getAutomaticVideoTime(new Date('invalid')), RangeError);
+function assertLighting(actual: SceneLighting, expected: SceneLighting): void {
+  assert.equal(actual.phase, expected.phase);
+  for (const key of ['night', 'dawn', 'sunset'] as const) {
+    assert.ok(Math.abs(actual[key] - expected[key]) < 0.000001, `${key} was ${actual[key]}`);
+  }
+}
+
+test('an invalid date is rejected, including development previews', () => {
+  assert.throws(() => getSceneLighting(new Date('invalid')), RangeError);
+  assert.throws(() => getSceneLighting(new Date('invalid'), 'dia', true), RangeError);
 });
 
-test('video landmarks follow actual Buenos Aires solar events throughout the year', () => {
+test('lighting landmarks follow Buenos Aires solar events throughout the year', () => {
   for (const month of ['01', '04', '07', '10']) {
     const times = getTimes(new Date(`2026-${month}-15T15:00:00Z`), BUENOS_AIRES.latitude, BUENOS_AIRES.longitude);
     const examples = [
-      [times.solarNoon, SOLAR_VIDEO_CUES.day],
-      [times.goldenHour, 2],
-      [times.sunset, SOLAR_VIDEO_CUES.sunset],
-      [times.dusk, 5.52],
-      [times.night, SOLAR_VIDEO_CUES.night],
-      [times.nightEnd, SOLAR_VIDEO_CUES.night],
-      [times.dawn, 7.52],
-      [times.sunrise, SOLAR_VIDEO_CUES.sunrise],
-      [times.goldenHourEnd, SOLAR_VIDEO_CUES.restoredDay],
+      [times.solarNoon, { phase: 'dia', night: 0, dawn: 0, sunset: 0 }],
+      [times.goldenHour, { phase: 'atardecer', night: 0, dawn: 0, sunset: 0 }],
+      [times.sunset, { phase: 'atardecer', night: 0.35, dawn: 0, sunset: 1 }],
+      [times.dusk, { phase: 'noche', night: 1, dawn: 0, sunset: 0 }],
+      [times.night, { phase: 'noche', night: 1, dawn: 0, sunset: 0 }],
+      [times.nightEnd, { phase: 'noche', night: 1, dawn: 0, sunset: 0 }],
+      [times.dawn, { phase: 'amanecer', night: 1, dawn: 0, sunset: 0 }],
+      [times.sunrise, { phase: 'amanecer', night: 0.35, dawn: 1, sunset: 0 }],
+      [times.goldenHourEnd, { phase: 'dia', night: 0, dawn: 0, sunset: 0 }],
     ] as const;
     for (const [date, expected] of examples) {
       assert.ok(date);
-      assert.ok(Math.abs(getAutomaticVideoTime(date) - expected) < 0.000001, `${month} ${date.toISOString()}`);
+      assertLighting(getSceneLighting(date), expected);
     }
   }
 });
 
-test('the video stays on the night frame between astronomical dusk and dawn', () => {
-  for (const date of ['2026-01-15T04:00:00Z', '2026-07-15T04:00:00Z']) {
-    assert.equal(getAutomaticVideoTime(new Date(date)), SOLAR_VIDEO_CUES.night);
-  }
-});
-
-test('video timing advances with the sun and wraps only at the daylight seam', () => {
+test('lighting stays bounded and continuous over complete summer and winter days', () => {
   for (const month of ['01', '07']) {
-    const times = getTimes(new Date(`2026-${month}-15T15:00:00Z`), BUENOS_AIRES.latitude, BUENOS_AIRES.longitude);
-    const start = times.solarNoon.getTime();
-    const next = getTimes(new Date(start + 24 * 60 * 60_000), BUENOS_AIRES.latitude, BUENOS_AIRES.longitude);
-    const cycleMinutes = Math.ceil((next.solarNoon.getTime() - start) / 60_000);
-    let previous = getAutomaticVideoTime(new Date(start));
-    let wrapped = false;
-    for (let minute = 1; minute <= cycleMinutes; minute++) {
-      const current = getAutomaticVideoTime(new Date(start + minute * 60_000));
-      assert.ok(current >= 0 && current < SOLAR_VIDEO_CUES.duration);
-      const difference = Math.abs(current - previous);
-      assert.ok(Math.min(difference, SOLAR_VIDEO_CUES.duration - difference) < 0.15, `${month}, minute ${minute}`);
-      if (current < previous) {
-        assert.ok(previous > SOLAR_VIDEO_CUES.restoredDay && current < 0.01, `unexpected reversal at ${minute}`);
-        wrapped = true;
+    const start = Date.parse(`2026-${month}-15T00:00:00-03:00`);
+    let previous = getSceneLighting(new Date(start));
+    for (let minute = 1; minute <= 24 * 60; minute++) {
+      const current = getSceneLighting(new Date(start + minute * 60_000));
+      for (const key of ['night', 'dawn', 'sunset'] as const) {
+        assert.ok(current[key] >= 0 && current[key] <= 1);
+        assert.ok(Math.abs(current[key] - previous[key]) < 0.065, `${month}, minute ${minute}, ${key}`);
       }
+      assert.equal(current.dawn * current.sunset, 0);
       previous = current;
     }
-    assert.equal(wrapped, true);
   }
 });
 
-test('video timing is independent of date notation and host timezone, including both midnights', () => {
+test('night increases throughout sunset and decreases throughout sunrise', () => {
+  const times = getTimes(new Date('2026-12-09T15:00:00Z'), BUENOS_AIRES.latitude, BUENOS_AIRES.longitude);
+  for (const [start, end, direction] of [
+    [times.goldenHour, times.dusk, 1],
+    [times.dawn, times.goldenHourEnd, -1],
+  ] as const) {
+    assert.ok(start && end);
+    let previous = getSceneLighting(start).night;
+    for (let step = 1; step <= 100; step++) {
+      const time = start.getTime() + (end.getTime() - start.getTime()) * step / 100;
+      const current = getSceneLighting(new Date(time)).night;
+      assert.ok(direction * (current - previous) >= -0.000001);
+      previous = current;
+    }
+  }
+});
+
+test('lighting is independent of date notation and host timezone, including both midnights', () => {
   const originalTimezone = process.env.TZ;
   try {
     for (const instant of ['2026-12-09T00:00:00Z', '2026-12-09T03:00:00Z', '2026-07-15T10:00:00Z']) {
-      const expected = getAutomaticVideoTime(new Date(instant));
+      const expected = getSceneLighting(new Date(instant));
       for (const timezone of ['America/Argentina/Buenos_Aires', 'Asia/Tokyo', 'Pacific/Honolulu']) {
         process.env.TZ = timezone;
-        assert.equal(getAutomaticVideoTime(new Date(instant)), expected);
+        assert.deepEqual(getSceneLighting(new Date(instant)), expected);
       }
       for (const offset of [-1, 1]) {
-        assert.ok(Math.abs(getAutomaticVideoTime(new Date(Date.parse(instant) + offset)) - expected) < 0.000001);
+        const current = getSceneLighting(new Date(Date.parse(instant) + offset));
+        for (const key of ['night', 'dawn', 'sunset'] as const) {
+          assert.ok(Math.abs(current[key] - expected[key]) < 0.000001);
+        }
       }
     }
-    assert.equal(
-      getAutomaticVideoTime(new Date('2026-12-09T00:00:00Z')),
-      getAutomaticVideoTime(new Date('2026-12-08T21:00:00-03:00')),
+    assert.deepEqual(
+      getSceneLighting(new Date('2026-12-09T00:00:00Z')),
+      getSceneLighting(new Date('2026-12-08T21:00:00-03:00')),
     );
   } finally {
     if (originalTimezone === undefined) delete process.env.TZ;
@@ -87,33 +100,25 @@ test('video timing is independent of date notation and host timezone, including 
   }
 });
 
-test('development phase previews seek the verified video frames', () => {
+test('development phase previews use representative lighting and production ignores overrides', () => {
   const date = new Date('2026-11-04T15:00:00Z');
-  const expected = [8.48, 0, 3.52, 6.48];
+  const expected: SceneLighting[] = [
+    { phase: 'amanecer', night: 0.35, dawn: 1, sunset: 0 },
+    { phase: 'dia', night: 0, dawn: 0, sunset: 0 },
+    { phase: 'atardecer', night: 0.35, dawn: 0, sunset: 1 },
+    { phase: 'noche', night: 1, dawn: 0, sunset: 0 },
+  ];
   SOLAR_PHASES.forEach((phase, index) => {
-    assert.equal(getSceneVideoTime(date, phase, true), expected[index]);
-    assert.equal(getSceneVideoTime(date, phase, false), getAutomaticVideoTime(date));
+    assertLighting(getSceneLighting(date, phase, true), expected[index]);
+    assert.deepEqual(getSceneLighting(date, phase, false), getSceneLighting(date));
   });
-  assert.equal(getSceneVideoTime(date, 'invalid', true), getAutomaticVideoTime(date));
-  assert.equal(getSceneVideoTime(date), getAutomaticVideoTime(date));
+  assert.deepEqual(getSceneLighting(date, 'invalid', true), getSceneLighting(date));
+  const firstPreview = getSceneLighting(date, 'noche', true);
+  firstPreview.night = 0;
+  assert.equal(getSceneLighting(date, 'noche', true).night, 1);
 });
 
-test('phase labels match the observed clip transitions and daylight loop seam', () => {
-  const examples = [
-    [0, 'dia'], [1.999, 'dia'], [2, 'atardecer'], [5.519, 'atardecer'],
-    [5.52, 'noche'], [7.519, 'noche'], [7.52, 'amanecer'], [10.999, 'amanecer'],
-    [11, 'dia'], [12, 'dia'],
-  ] as const;
-  for (const [time, phase] of examples) assert.equal(getVideoPhase(time), phase);
-  for (const time of [NaN, Infinity, -1, 12.01]) {
-    assert.throws(() => getVideoPhase(time), RangeError);
-  }
-  for (const phase of SOLAR_PHASES) {
-    assert.equal(getVideoPhase(getSceneVideoTime(new Date(), phase, true)), phase);
-  }
-});
-
-test('solar video phases change seasonally instead of following a fixed clock schedule', () => {
-  assert.equal(getVideoPhase(getAutomaticVideoTime(new Date('2026-01-15T09:00:00Z'))), 'amanecer');
-  assert.equal(getVideoPhase(getAutomaticVideoTime(new Date('2026-07-15T09:00:00Z'))), 'noche');
+test('solar phases change seasonally instead of following a fixed clock schedule', () => {
+  assert.equal(getSceneLighting(new Date('2026-01-15T09:00:00Z')).phase, 'amanecer');
+  assert.equal(getSceneLighting(new Date('2026-07-15T09:00:00Z')).phase, 'noche');
 });

@@ -1,8 +1,110 @@
 ---
 interface Props { hero?: boolean }
 const { hero = false } = Astro.props;
+const loading = hero ? 'eager' : 'lazy';
 ---
-<img class="window-media" data-window-poster src="/media/airplane-window-day.webp" alt=""
-  width="1080" height="1440" loading={hero ? 'eager' : 'lazy'} fetchpriority={hero ? 'high' : 'low'} />
-{hero && <video class="window-media" data-solar-video data-src="/media/airplane-window-solar.mp4"
-  width="1080" height="1440" muted playsinline preload="auto" disablepictureinpicture hidden></video>}
+<div class="window-sky">
+  <img src="/media/clouds.webp" alt="" width="816" height="1088" loading={loading} />
+  {hero && <video data-clouds data-src="/media/clouds.mp4" width="816" height="1088"
+    muted playsinline loop preload="none" disablepictureinpicture></video>}
+  <div class="window-twilight"></div>
+</div>
+<img class="window-wing" src="/media/window-wing.webp" alt="" width="1024" height="1536" loading={loading} />
+<img class="window-frame" src="/media/window-frame.webp" alt="" width="1024" height="1536" loading={loading}
+  fetchpriority={hero ? 'high' : 'low'} />
+{hero && <div class="wing-light"></div>}
+
+<style>
+  :global([data-window-scene]) {
+    --night-light: 0;
+    --dawn-light: 0;
+    --sunset-light: 0;
+    --twilight: calc(var(--dawn-light) + var(--sunset-light));
+  }
+  .window-sky, .window-sky > *, .window-frame, .window-wing, .wing-light {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+  /* The clean sky covers (216, 396) to (792, 1164) in the 1024 x 1536 photograph. */
+  .window-sky {
+    inset: 25.78125% auto auto 21.09375%;
+    width: 56.25%;
+    height: 50%;
+    isolation: isolate;
+  }
+  video:not(.has-frame) { opacity: 0; }
+  .window-sky img, video {
+    filter: brightness(calc(1 - .61 * var(--night-light))) saturate(calc(1 - .55 * var(--night-light)));
+  }
+  .window-sky::after, .window-twilight::before, .window-twilight::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+  .window-sky::after {
+    z-index: 1;
+    opacity: var(--night-light);
+    background: linear-gradient(#00091bf2, #05457699 43%, #47759955 51%, #001b3c66 56%, #030c206b);
+  }
+  .window-twilight { z-index: 2; }
+  .window-twilight::before {
+    opacity: var(--dawn-light);
+    background: linear-gradient(#4b497b96, #f4aeba91 38%, #ffcc98d9 52%, #ffb49066 57%, #64446144 73%, #40375266);
+  }
+  .window-twilight::after {
+    opacity: var(--sunset-light);
+    background: linear-gradient(#242941d9, #b2694680 35%, #ff9e42e0 50%, #ffae4c88 55%, #ae4e1766 66%, #41162680);
+  }
+  .window-wing {
+    filter: brightness(calc(1 - .78 * var(--night-light) - .18 * var(--twilight)))
+      sepia(calc(.48 * var(--twilight))) hue-rotate(calc(-22deg * var(--twilight)));
+  }
+  .window-frame {
+    filter: brightness(calc(1 - .65 * var(--night-light))) sepia(calc(.55 * var(--sunset-light) + .25 * var(--dawn-light)))
+      hue-rotate(calc(-24deg * var(--twilight)))
+      saturate(calc(1 + var(--sunset-light) - .9 * var(--night-light)));
+  }
+  /* The light follows the tip at (345, 693), independent of the sky crop. */
+  .wing-light {
+    inset: 45.12% auto auto 33.69%;
+    transform: translate(-50%, -50%);
+    width: 1%;
+    min-width: 4px;
+    height: auto;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    opacity: var(--night-light);
+    background: radial-gradient(#ffd5b2, #ff9d6b99 28%, transparent 68%);
+  }
+  .wing-light::before, .wing-light::after {
+    content: '';
+    position: absolute;
+    opacity: 0;
+  }
+  .wing-light::before {
+    inset: -450%;
+    background: radial-gradient(white 3%, #e2f6ffcf 6%, #aad8ff4a 19%, transparent 65%);
+  }
+  .wing-light::after {
+    inset: 0 auto auto 0;
+    width: 1200%;
+    height: 460%;
+    transform: rotate(48deg);
+    transform-origin: 10% 20%;
+    background: radial-gradient(ellipse at 28% 42%, #c8e4ff66, transparent 64%);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    :global(.in-flight [data-phase]:not([data-phase="dia"])) .wing-light::before,
+    :global(.in-flight [data-phase]:not([data-phase="dia"])) .wing-light::after {
+      animation: wing-flash 1.35s linear infinite;
+    }
+  }
+  @keyframes wing-flash {
+    0%, 16%, 100% { opacity: 0; }
+    3% { opacity: 1; }
+    7% { opacity: .5; }
+  }
+</style>

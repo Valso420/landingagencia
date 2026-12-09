@@ -9,6 +9,12 @@ import WindowScene from './WindowScene.astro';
     <div class="hero-contrast" aria-hidden="true"></div>
     <h1 id="hero-title">Tu<br class="hero-mobile-break" /> próximo<br />viaje</h1>
     <a class="button hero-cta" href="#destinos">Ver destinos</a>
+    <button type="button" class="window-motion" aria-label="Pausar animación de la ventanilla" hidden>
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true">
+        <path class="pause-icon" d="M6 4h4v16H6zM14 4h4v16h-4z" />
+        <path class="play-icon" d="M6 3.5v17L20 12z" />
+      </svg>
+    </button>
   </div>
 </section>
 {import.meta.env.DEV && <details class="phase-tools">
@@ -22,5 +28,5 @@ import WindowScene from './WindowScene.astro';
     <option value="noche">Noche</option>
   </select>
   <p data-phase-label>Día · Buenos Aires</p>
-  <a href="/media/airplane-window-solar.mp4">Ver el video completo (12 s)</a>
+  <a href="/media/clouds.mp4">Ver las nubes sin el marco</a>
 </details>}
