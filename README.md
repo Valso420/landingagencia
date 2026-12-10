@@ -74,7 +74,7 @@ In development, use the phase selector or these URLs:
 
 Production ignores `fase`. SunCalc uses Buenos Aires (`-34.60, -58.38`) and the current instant, independently of the visitor's time zone. The lighting changes gradually from civil dawn to the end of morning golden hour and from evening golden hour to civil dusk. Warm light peaks at sunrise and sunset. The page checks the clock every 30 seconds while visible and refreshes on return.
 
-The silent cloud video loops at normal speed behind the fixed wing and cabin. The wingtip flash grows more visible as the sky darkens. The pause button stops the flight animation and flash while keeping the solar clock active. Motion stops outside the hero, behind the menu and in hidden tabs. The menu, reduced-motion mode and the video fallback use a still with the same lighting. Without JavaScript the daylight view and destinations link remain available.
+The silent cloud video plays automatically and loops at normal speed behind the fixed wing and cabin. The wingtip flash grows more visible as the sky darkens. Enabling reduced motion switches the scene to a still with the same solar lighting. Disabling it resumes the animation automatically. The menu and video fallback also use the lit still. Without JavaScript the daylight view and destinations link remain available.
 
 ## Edit content
 

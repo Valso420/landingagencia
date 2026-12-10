@@ -74,7 +74,7 @@ No CMS, user accounts, reservations, payments or Vercel administration is part o
 - Check for browser errors or Content Security Policy violations. Confirm unrecognized destination queries are ignored, text is displayed literally and no contact data is submitted.
 - Repeat navigation with the keyboard, including visible focus, menu focus behavior and Escape.
 - Compare the four development lighting presets and automatic mode; confirm production ignores the preset parameter.
-- Check that clouds keep moving across lighting changes. At night check the wingtip pulse, keyboard pause and resume, menu pause and reduced motion. Block the MP4 to check the lit still.
+- Check that clouds keep moving across lighting changes and while opening and closing the menu. At night, enable reduced motion and check that the clouds and wingtip pulse stop while the lighting stays the same. Disable reduced motion and verify that both resume automatically. Block the MP4 to check the lit still.
 - Review the full window frame and wing at mobile and desktop sizes, without stretching or losing the frame to cropping.
 - Review with JavaScript disabled and with reduced motion enabled.
 - Review on an actual phone through an explicit LAN command on a trusted network when available; a browser mobile viewport alone does not establish device testing.

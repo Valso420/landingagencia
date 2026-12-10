@@ -45,55 +45,31 @@ if (scenes.length) {
 }
 
 const video = document.querySelector<HTMLVideoElement>('[data-clouds]');
-const toggle = document.querySelector<HTMLButtonElement>('.window-motion');
 
-if (video && toggle) {
+if (video) {
   const hero = video.closest<HTMLElement>('.hero-section')!;
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-  const menu = document.querySelector('.menu-toggle');
-  let visible = false;
-  let paused = false;
+  const showStill = () => hero.classList.remove('in-flight');
 
   const updateMotion = () => {
-    const active = visible && !document.hidden && menu?.getAttribute('aria-expanded') !== 'true';
-    toggle.hidden = reducedMotion.matches || Boolean(video.error);
-    toggle.classList.toggle('is-paused', paused);
-    toggle.setAttribute('aria-label', paused ? 'Reproducir animación de la ventanilla' : 'Pausar animación de la ventanilla');
-    if (!active || paused || toggle.hidden) {
+    if (reducedMotion.matches) {
       video.pause();
-      hero.classList.remove('in-flight');
+      showStill();
       return;
     }
 
+    if (video.error || !video.paused) return;
     if (!video.hasAttribute('src')) video.src = video.dataset.src!;
-    if (!video.paused) return;
     video.play().catch((error: DOMException) => {
-      // A visibility change can cancel a pending play. A blocked autoplay needs a user gesture.
-      if (error.name === 'AbortError') return;
-      paused = true;
-      updateMotion();
+      if (error.name !== 'AbortError') showStill();
     });
   };
 
-  video.addEventListener('playing', () => {
-    video.classList.add('has-frame');
-    hero.classList.add('in-flight');
-  });
-  video.addEventListener('error', () => {
-    video.classList.remove('has-frame');
-    updateMotion();
-  });
-  toggle.addEventListener('click', () => {
-    paused = !paused;
-    updateMotion();
-  });
-  new IntersectionObserver(([entry]) => {
-    visible = entry.isIntersecting;
-    updateMotion();
-  }).observe(hero);
-  if (menu) new MutationObserver(updateMotion).observe(menu, { attributes: true, attributeFilter: ['aria-expanded'] });
+  video.addEventListener('playing', () => hero.classList.add('in-flight'));
+  video.addEventListener('pause', showStill);
+  video.addEventListener('error', showStill);
   reducedMotion.addEventListener('change', updateMotion);
-  document.addEventListener('visibilitychange', updateMotion);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) updateMotion(); });
   window.addEventListener('pageshow', updateMotion);
-  window.addEventListener('pagehide', () => video.pause());
+  updateMotion();
 }

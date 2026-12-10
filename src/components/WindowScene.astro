@@ -35,7 +35,7 @@ const loading = hero ? 'eager' : 'lazy';
     height: 50%;
     isolation: isolate;
   }
-  video:not(.has-frame) { opacity: 0; }
+  :global(.hero-section:not(.in-flight)) video { opacity: 0; }
   .window-sky img, video {
     filter: brightness(calc(1 - .61 * var(--night-light))) saturate(calc(1 - .55 * var(--night-light)));
   }
