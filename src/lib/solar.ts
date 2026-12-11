@@ -8,6 +8,7 @@ export type SolarPhase = (typeof SOLAR_PHASES)[number];
 export interface SceneLighting {
   phase: SolarPhase;
   night: number;
+  deepNight: number;
   dawn: number;
   sunset: number;
 }
@@ -20,10 +21,10 @@ export const PHASE_LABELS: Record<SolarPhase, string> = {
 };
 
 const PREVIEW_LIGHTING: Record<SolarPhase, SceneLighting> = {
-  amanecer: { phase: 'amanecer', night: 0.35, dawn: 1, sunset: 0 },
-  dia: { phase: 'dia', night: 0, dawn: 0, sunset: 0 },
-  atardecer: { phase: 'atardecer', night: 0.35, dawn: 0, sunset: 1 },
-  noche: { phase: 'noche', night: 1, dawn: 0, sunset: 0 },
+  amanecer: { phase: 'amanecer', night: 0.35, deepNight: 0, dawn: 1, sunset: 0 },
+  dia: { phase: 'dia', night: 0, deepNight: 0, dawn: 0, sunset: 0 },
+  atardecer: { phase: 'atardecer', night: 0.35, deepNight: 0, dawn: 0, sunset: 1 },
+  noche: { phase: 'noche', night: 1, deepNight: 1, dawn: 0, sunset: 0 },
 };
 
 function smoothstep(start: number, end: number, value: number): number {
@@ -57,6 +58,8 @@ export function getSceneLighting(date: Date, requestedPhase: string | null = nul
   const goldenHour = eventTime(evening.goldenHour);
   const sunset = eventTime(evening.sunset);
   const dusk = eventTime(evening.dusk);
+  const nauticalDusk = eventTime(evening.nauticalDusk);
+  const nauticalDawn = eventTime(morning.nauticalDawn);
   const dawn = eventTime(morning.dawn);
   const sunrise = eventTime(morning.sunrise);
   const goldenHourEnd = eventTime(morning.goldenHourEnd);
@@ -69,13 +72,17 @@ export function getSceneLighting(date: Date, requestedPhase: string | null = nul
     return {
       phase: 'atardecer',
       night: beforeSunset ? 0.35 * progress : 0.35 + 0.65 * progress,
+      deepNight: 0,
       dawn: 0,
       sunset: beforeSunset ? progress : 1 - progress,
     };
   }
 
   if (instant >= dusk && instant < dawn) {
-    return { ...PREVIEW_LIGHTING.noche };
+    return {
+      ...PREVIEW_LIGHTING.noche,
+      deepNight: smoothstep(dusk, nauticalDusk, instant) * (1 - smoothstep(nauticalDawn, dawn, instant)),
+    };
   }
 
   if (instant >= dawn && instant < goldenHourEnd) {
@@ -86,6 +93,7 @@ export function getSceneLighting(date: Date, requestedPhase: string | null = nul
     return {
       phase: 'amanecer',
       night: beforeSunrise ? 1 - 0.65 * progress : 0.35 * (1 - progress),
+      deepNight: 0,
       dawn: beforeSunrise ? progress : 1 - progress,
       sunset: 0,
     };

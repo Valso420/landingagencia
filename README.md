@@ -72,9 +72,9 @@ In development, use the phase selector or these URLs:
 | `/?fase=noche` | Night |
 | `/` or `/?fase=auto` | Automatic |
 
-Production ignores `fase`. SunCalc uses Buenos Aires (`-34.60, -58.38`) and the current instant, independently of the visitor's time zone. The lighting changes gradually from civil dawn to the end of morning golden hour and from evening golden hour to civil dusk. Warm light peaks at sunrise and sunset. The page checks the clock every 30 seconds while visible and refreshes on return.
+Production ignores `fase`. SunCalc uses Buenos Aires (`-34.60, -58.38`) and the current instant, independently of the visitor's time zone. The sky, wing and frame brighten from nautical dawn through civil dawn to the end of morning golden hour. In the evening the light fades from golden hour through civil dusk to nautical dusk. Warm light peaks at sunrise and sunset. The page checks the clock every 30 seconds while visible and refreshes on return.
 
-The silent cloud video plays automatically and loops at normal speed behind the fixed wing and cabin. The wingtip flash grows more visible as the sky darkens. Enabling reduced motion switches the scene to a still with the same solar lighting. Disabling it resumes the animation automatically. The menu and video fallback also use the lit still. Without JavaScript the daylight view and destinations link remain available.
+The silent cloud video plays automatically and loops at normal speed behind the fixed wing and cabin. The left wingtip has a steady red position light that becomes visible as ambient light fades. Its white strobe pulses every 1.35 seconds during playback, faintly by day and more visibly at night. Reduced motion pauses the clouds and strobe while preserving the solar lighting and the position light. Disabling reduced motion resumes the animation automatically. The menu and video fallback also use the lit still. Without JavaScript the daylight view and destinations link remain available.
 
 ## Edit content
 

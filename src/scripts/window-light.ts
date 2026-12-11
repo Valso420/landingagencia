@@ -13,6 +13,7 @@ if (scenes.length) {
     for (const scene of scenes) {
       scene.dataset.phase = light.phase;
       scene.style.setProperty('--night-light', String(light.night));
+      scene.style.setProperty('--deep-night', String(light.deepNight));
       scene.style.setProperty('--dawn-light', String(light.dawn));
       scene.style.setProperty('--sunset-light', String(light.sunset));
     }
