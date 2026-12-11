@@ -12,6 +12,7 @@ const loading = hero ? 'eager' : 'lazy';
 <img class="window-wing" src="/media/window-wing.webp" alt="" width="1024" height="1536" loading={loading} />
 <img class="window-frame" src="/media/window-frame.webp" alt="" width="1024" height="1536" loading={loading}
   fetchpriority={hero ? 'high' : 'low'} />
+<div class="window-cool-tint"></div>
 <div class="wing-light"></div>
 
 <style>
@@ -21,8 +22,10 @@ const loading = hero ? 'eager' : 'lazy';
     --dawn-light: 0;
     --sunset-light: 0;
     --twilight: calc(var(--dawn-light) + var(--sunset-light));
+    --cool-light: calc(var(--night-light) * (1 - var(--twilight)));
+    --blue-hour: calc(var(--cool-light) * (1 - var(--deep-night)));
   }
-  .window-sky, .window-sky > *, .window-frame, .window-wing, .wing-light {
+  .window-sky, .window-sky > *, .window-frame, .window-wing, .window-cool-tint, .wing-light {
     position: absolute;
     inset: 0;
     width: 100%;
@@ -35,11 +38,12 @@ const loading = hero ? 'eager' : 'lazy';
     width: 56.25%;
     height: 50%;
     isolation: isolate;
-    filter: brightness(calc(1 - .68 * var(--deep-night)));
+    filter: brightness(calc(1 - .32 * var(--deep-night)));
   }
   :global(.hero-section:not(.in-flight)) video { opacity: 0; }
   .window-sky img, video {
-    filter: brightness(calc(1 - .61 * var(--night-light))) saturate(calc(1 - .55 * var(--night-light)));
+    filter: brightness(calc(1 - .61 * var(--night-light) + .27 * var(--cool-light)))
+      saturate(calc(1 - .55 * var(--night-light)));
   }
   .window-sky::after, .window-twilight::before, .window-twilight::after {
     content: '';
@@ -49,9 +53,13 @@ const loading = hero ? 'eager' : 'lazy';
   .window-sky::after {
     z-index: 1;
     opacity: var(--night-light);
-    background: linear-gradient(#00091bf2, #05457699 43%, #47759955 51%, #001b3c66 56%, #030c206b);
+    background: linear-gradient(#182e50b0, #49709c75 40%, #7191ac55 49%, #23426855 54%, #152c505c);
   }
-  .window-twilight { z-index: 2; }
+  .window-twilight {
+    z-index: 2;
+    /* The narrow band above the cloud deck fades during nautical twilight. */
+    background: linear-gradient(transparent 31%, rgb(233 237 244 / calc(.60 * var(--blue-hour))) 49%, transparent 52%);
+  }
   .window-twilight::before {
     opacity: var(--dawn-light);
     background: linear-gradient(#4b497b96, #f4aeba91 38%, #ffcc98d9 52%, #ffb49066 57%, #64446144 73%, #40375266);
@@ -61,13 +69,19 @@ const loading = hero ? 'eager' : 'lazy';
     background: linear-gradient(#242941d9, #b2694680 35%, #ff9e42e0 50%, #ffae4c88 55%, #ae4e1766 66%, #41162680);
   }
   .window-wing {
-    filter: brightness(calc(1 - .78 * var(--night-light) - .14 * var(--deep-night) - .18 * var(--twilight)))
+    filter: brightness(calc(1 - .78 * var(--night-light) - .18 * var(--twilight) + .46 * var(--cool-light) - .31 * var(--deep-night)))
       sepia(calc(.48 * var(--twilight))) hue-rotate(calc(-22deg * var(--twilight)));
   }
   .window-frame {
-    filter: brightness(calc(1 - .65 * var(--night-light) - .17 * var(--deep-night))) sepia(calc(.55 * var(--sunset-light) + .25 * var(--dawn-light)))
+    filter: brightness(calc(1 - .65 * var(--night-light) + .32 * var(--cool-light) - .13 * var(--deep-night)))
+      sepia(calc(.55 * var(--sunset-light) + .25 * var(--dawn-light)))
       hue-rotate(calc(-24deg * var(--twilight)))
       saturate(calc(1 + var(--sunset-light) - .9 * var(--night-light)));
+  }
+  .window-cool-tint {
+    opacity: var(--cool-light);
+    background: #9bbcec;
+    mix-blend-mode: multiply;
   }
   /* The light follows the tip at (345, 693), independent of the sky crop. */
   .wing-light {
