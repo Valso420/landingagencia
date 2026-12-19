@@ -1,50 +1,125 @@
 ---
 import arrowUp from '../assets/arrow-up.svg';
+import chevron from '../assets/chevron-right.svg';
 import { agency } from '../config/agency';
+import { legalPages } from '../data/legal';
 
-interface Props { desktopOnly?: boolean }
-const { desktopOnly = false } = Astro.props;
+interface Props { compact?: boolean }
+const { compact = false } = Astro.props;
+const home = Astro.url.pathname === '/';
+const { businessName, cuit, rnavNumber, dataFiscal, additionalLinks } = agency.legal;
+const registration = [businessName, cuit && `CUIT ${cuit}`, rnavNumber && `RNAV ${rnavNumber}`].filter(Boolean).join(' · ');
+const externalLinks = [
+  { label: 'Defensa del Consumidor', href: 'https://www.argentina.gob.ar/servicio/iniciar-un-reclamo-ante-defensa-del-consumidor' },
+  ...additionalLinks,
+];
 ---
-<footer class:list={['consultation-footer', { 'screen-frame': !desktopOnly, 'consultation-footer--desktop-only': desktopOnly }]} id="contacto" data-header-theme="light">
+<footer class:list={['consultation-footer', { 'screen-frame': !compact, 'footer-compact': compact }]} id={compact ? undefined : 'contacto'} data-header-theme="light">
   <div class="consultation-footer-inner">
-    <div class="consultation-footer-main">
+    {!compact && <div class="consultation-footer-main">
       <h2>Consultas<br />de viaje</h2>
       <div class="consultation-footer-consult">
-        <p class="consultation-footer-invitation">Contanos qué viaje tenés en mente.</p>
-        <a class="button" href="/contacto/">Cómo consultar</a>
+        <p class="consultation-footer-invitation">{home ? 'Contanos qué viaje tenés en mente.' : '¿Qué destino te interesa?'}</p>
+        <a class="button" href="/contacto/">{home ? 'Cómo consultar' : 'Consultar destinos'}</a>
       </div>
-    </div>
+    </div>}
+    <nav id="informacion-legal" aria-labelledby="legal-title" tabindex="-1">
+      <h2 id="legal-title">Información legal</h2>
+      <div class="legal-links">
+        {legalPages.map(({ slug, title }) => {
+          const href = `/legal/${slug}/`;
+          return <a href={href} aria-current={Astro.url.pathname === href ? 'page' : undefined}>
+            {title}<img src={chevron.src} width="21" height="21" alt="" />
+          </a>;
+        })}
+        {externalLinks.map(({ label, href }) => (
+          <a href={href} rel="external">
+            {label}<img class="outbound" src={arrowUp.src} width="22" height="22" alt="" />
+          </a>
+        ))}
+      </div>
+    </nav>
     <div class="consultation-footer-brand">
-      <p>{agency.name}</p>
-      <a class="back-to-top" href={desktopOnly ? '/#inicio' : '#inicio'} aria-label="Volver al inicio" data-frame-link={!desktopOnly ? '' : undefined}><img src={arrowUp.src} width="24" height="24" alt="" /></a>
+      <div class="agency-identity">
+        <p>{agency.name}</p>
+        {registration && <small>{registration}</small>}
+        {dataFiscal && <a href={dataFiscal.href} rel="external"><img src={dataFiscal.logoPath} alt="Data Fiscal de ARCA" width="76" /></a>}
+      </div>
+      <a class="back-to-top" href={home ? '#inicio' : '#contenido'} aria-label={home ? 'Volver al inicio' : 'Volver arriba'} data-frame-link={home ? '' : undefined}><img src={arrowUp.src} width="24" height="24" alt="" /></a>
     </div>
   </div>
 </footer>
 <style>
-  .consultation-footer { z-index: 2; display: flex; align-items: center; padding: calc(var(--header-height) + 20px) 24px max(24px, env(safe-area-inset-bottom)); background: var(--night); color: white; }
-  .consultation-footer--desktop-only { display: none; }
-  .consultation-footer-inner { display: flex; flex-direction: column; gap: 16px; width: 100%; max-width: 1100px; margin-inline: auto; }
-  .consultation-footer-main, .consultation-footer-consult { display: flex; flex-direction: column; gap: 16px; }
-  h2 { font-family: 'Montserrat',sans-serif; font-size: clamp(40px, 12vw, 46.8px); font-weight: 700; line-height: 1; letter-spacing: -1.88px; }
+  .consultation-footer {
+    padding: calc(var(--header-height) + clamp(20px, 6svh, 64px)) 24px max(24px, env(safe-area-inset-bottom));
+    background: var(--night);
+    color: white;
+    overflow-wrap: anywhere;
+  }
+  .consultation-footer-inner { width: 100%; max-width: 1280px; margin-inline: auto; }
+  .consultation-footer-main, .consultation-footer-consult { display: flex; flex-direction: column; gap: 12px; }
+  .consultation-footer-main h2 { font-size: clamp(40px, 11.55vw, 46px); line-height: 1; letter-spacing: -1.88px; }
   p { font-size: 16px; line-height: 1.35; }
   .consultation-footer-invitation { min-height: 43.2px; }
   .button { width: 100%; }
-  .consultation-footer-brand { border-top: 1px solid var(--muted); padding-top: 16px; display: flex; flex-direction: column; gap: 16px; }
-  .consultation-footer-brand p { font-weight: 500; }
-  .back-to-top { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 50%; background: white; }
+  nav { scroll-margin-top: calc(var(--header-height) + 12px); }
+  .consultation-footer-main + nav { border-top: 1px solid var(--muted); margin-top: 22px; padding-top: 16px; }
+  #legal-title { font-size: 17px; line-height: 24px; letter-spacing: -.03em; margin-bottom: 4px; }
+  .legal-links a {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-height: 44px;
+    padding-block: 8px;
+    font-size: 16px;
+    line-height: 1.35;
+    scroll-margin-top: calc(var(--header-height) + 12px);
+  }
+  .legal-links a + a { border-top: 1px solid var(--muted); }
+  .legal-links a:hover, .legal-links a[aria-current] { text-decoration: underline; text-underline-offset: 4px; }
+  .legal-links img { flex: none; filter: brightness(0) invert(1); }
+  .outbound { transform: rotate(45deg); }
+  .consultation-footer-brand { border-top: 1px solid var(--muted); margin-top: 6px; padding-top: 16px; display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+  .agency-identity { display: grid; gap: 8px; }
+  .agency-identity p { font-weight: 500; }
+  .agency-identity small { color: var(--gray); font-size: 14px; line-height: 1.5; }
+  .agency-identity a { width: fit-content; }
+  .back-to-top { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 50%; background: white; }
+  .back-to-top:hover { background: var(--paper); }
+  .consultation-footer.footer-compact { padding-top: 28px; }
+  .footer-compact .consultation-footer-inner { border-top: 1px solid var(--muted); padding-top: 20px; }
+  @media(max-height:700px) {
+    .consultation-footer { padding-top: calc(var(--header-height) + 16px); }
+    .consultation-footer-invitation { min-height: 0; }
+  }
+  @media(max-width:759px) and (max-height:620px) {
+    .consultation-footer { padding-block: calc(var(--header-height) + 8px) max(16px, env(safe-area-inset-bottom)); }
+    .consultation-footer-main + nav { margin-top: 14px; padding-top: 12px; }
+    .consultation-footer-brand { padding-top: 12px; }
+  }
   @media(min-width:760px) and (max-width:1023px) {
     .consultation-footer { padding-inline: var(--content-inset); }
     .consultation-footer-inner { max-width: var(--content-width); }
+    .button { max-width: 360px; }
   }
   @media(min-width:1024px) {
-    .consultation-footer { display: block; min-height: 490px; padding: 72px clamp(32px, 5.556vw, 80px) 88px; }
-    .consultation-footer-inner { max-width: 1280px; gap: 0; }
-    .consultation-footer-main { display: grid; grid-template-columns: minmax(0, 50%) minmax(0, 37.5%); column-gap: 12.5%; min-height: 205px; align-items: center; }
-    h2 { font-size: 64px; letter-spacing: 0; }
+    .consultation-footer { display: flex; align-items: center; padding: var(--header-height) clamp(32px, 5.556vw, 80px) 52px; }
+    .consultation-footer-main, nav { display: grid; grid-template-columns: minmax(0, 50%) minmax(0, 37.5%); column-gap: 12.5%; }
+    .consultation-footer-main { align-items: center; }
+    .consultation-footer-main h2 { font-size: 64px; letter-spacing: 0; }
     .consultation-footer-consult { gap: 24px; }
     .consultation-footer-invitation { min-height: 0; font-size: 20px; line-height: 1.4; }
     .button { width: 240px; min-height: 52px; max-width: 100%; border-radius: 26px; }
-    .consultation-footer-brand { flex-direction: row; align-items: center; justify-content: space-between; margin-top: 40px; padding-top: 40px; }
-    .consultation-footer-brand p { font-size: 18px; }
+    .consultation-footer-main + nav { margin-top: clamp(40px, 10.5svh, 80px); padding-top: 36px; }
+    #legal-title { font-size: 23px; letter-spacing: 0; padding-top: 10px; }
+    .legal-links a { min-height: 47px; font-size: 18px; }
+    .consultation-footer-brand { margin-top: 36px; padding-top: 34px; }
+    .agency-identity p { font-size: 18px; }
+    .footer-compact .legal-links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 32px; }
+    .footer-compact nav { grid-template-columns: minmax(0, 25%) 1fr; column-gap: 5%; }
+    .footer-compact .legal-links a { font-size: 16px; }
+    .footer-compact .legal-links a:nth-child(2) { border-top: 0; }
+    .footer-compact .consultation-footer-brand { margin-top: 16px; padding-top: 20px; }
   }
 </style>

@@ -49,6 +49,10 @@ The LAN commands listen on `0.0.0.0`. Connect both devices to the same trusted n
 | `/destinos/italia/` | Reusable destination template: Italy |
 | `/contacto/?categoria=argentina` | Category inquiry with a return link to Argentina |
 | `/contacto/?destino=japon` | Contact with Japan retained as the inquiry destination |
+| `/#informacion-legal` | Legal navigation and the consumer protection link |
+| `/legal/datos-de-la-agencia/` | Confirmed agency and contact information |
+| `/legal/privacidad/` | Privacy information and the AAIP link |
+| `/legal/terminos-y-condiciones/` | Site scope and terms |
 | `/destinos/iguazu/?origen=inicio` | Iguazú with a return to its category on home |
 | `/?seleccion=iguazu#region-argentina` | Home with Iguazú restored in Argentina |
 
@@ -58,7 +62,7 @@ The `origen` query parameter preserves whether a destination was opened from `in
 
 ### Responsive layout
 
-The phone composition is preserved below 760 px, with one active destination card and a direct selector for each category. From 760 px, categories display every card in a two-column grid, with their title and description above it. Exóticos uses four columns from 1200 px. The home introduction and contact use two columns from 760 px. Desktop navigation and split destination covers appear from 1024 px. The home introduction uses a 1280 px maximum content width and a 640 px section at the reference desktop size. The shared desktop consultation footer is 490 px tall, and Destinos retains its preceding inquiry CTA. Short landscape screens use compact spacing and allow taller content to remain scrollable. The window keeps its full frame and fixed wing, with its size limited by viewport height.
+The phone composition is preserved below 760 px, with one active destination card and a direct selector for each category. From 760 px, categories display every card in a two-column grid, with their title and description above it. Exóticos uses four columns from 1200 px. The home introduction and contact use two columns from 760 px. Desktop navigation and split destination covers appear from 1024 px. The home introduction uses a 1280 px maximum content width and a 640 px section at the reference desktop size. Inicio and Destinos share a consultation and legal footer that switches to two columns at 1024 px. Destination details, Contacto and legal pages use the compact footer. Short landscape screens use compact spacing and allow taller content to remain scrollable. The window keeps its full frame and fixed wing, with its size limited by viewport height.
 
 ### Window lighting
 
@@ -79,7 +83,8 @@ The silent cloud video plays automatically and loops at normal speed behind the 
 ## Edit content
 
 - `src/pages/index.astro`: the approved three-paragraph agency introduction immediately after the window hero.
-- `src/config/agency.ts`: agency name, description and confirmed contact details.
+- `src/config/agency.ts` holds the approved name, description, contact channels and legal details. Use complete WhatsApp and external URLs. Leave unknown values empty. Set `legal.dataFiscal` only with a local logo path and the corresponding official URL. Add confirmed jurisdiction-specific links to `legal.additionalLinks`.
+- `src/data/legal.ts` defines the three pages and the approved privacy and terms sections. Empty section lists display a pending notice and a description of the current site. Adding approved sections replaces that fallback on the corresponding page.
 - `src/data/destinations.ts`: typed regions, destination copy, images and itinerary stops.
 - `src/pages/destinos/[slug].astro`: shared destination template and generated static routes.
 - `src/assets/`: source images optimized by Astro during the build.

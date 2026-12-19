@@ -4,7 +4,7 @@ import { agency } from '../config/agency';
 interface Props { overlay?: boolean; contactUrl?: string }
 const { overlay = false, contactUrl = '/contacto/' } = Astro.props;
 const pathname = Astro.url.pathname;
-const activePage = pathname.startsWith('/destinos/') ? 'destinos' : pathname.startsWith('/contacto/') ? 'contacto' : 'inicio';
+const activePage = pathname.split('/')[1] || 'inicio';
 const links = [
   { title: 'Inicio', href: '/#inicio', page: 'inicio' },
   { title: 'Destinos', href: '/destinos/', page: 'destinos' },
@@ -36,6 +36,7 @@ const links = [
       <p class="menu-brand">{agency.name}</p>
       <ol>
         {links.map(link => <li><a href={link.href} aria-current={activePage === link.page ? 'page' : undefined} data-header-contact={link.page === 'contacto' ? '' : undefined}>{link.title}</a></li>)}
+        <li class="menu-legal"><a href="#informacion-legal">Información legal</a></li>
       </ol>
       <a class="button menu-social" href={contactUrl} data-header-contact><span class="menu-social-label">Consultar</span></a>
     </div>
@@ -58,6 +59,7 @@ const links = [
     nav.hidden = true;
     header.classList.add('menu-enhanced');
     const themedFrames = [...document.querySelectorAll<HTMLElement>('[data-header-theme]')];
+    const hasCompactFooter = Boolean(document.querySelector('.footer-compact'));
     let themeUpdate = 0;
     const updateTheme = () => {
       themeUpdate = 0;
@@ -68,6 +70,7 @@ const links = [
         return bounds.top <= sampleY && bounds.bottom > sampleY;
       });
       header.dataset.theme = frame?.dataset.headerTheme ?? 'light';
+      header.classList.toggle('has-backdrop', Boolean(frame && (hasCompactFooter || frame.matches('footer')) && frame.getBoundingClientRect().top < -1));
     };
     const scheduleTheme = () => {
       if (!themeUpdate) themeUpdate = requestAnimationFrame(updateTheme);
@@ -164,7 +167,10 @@ const links = [
       if (!desktop.matches) return;
       const focusWasInMenu = isOpen || nav.contains(document.activeElement) || document.activeElement === toggle;
       setOpen(false, false, false);
-      if (focusWasInMenu) header.querySelector<HTMLAnchorElement>('.desktop-navigation a[aria-current="page"]')?.focus({ preventScroll: true });
+      if (focusWasInMenu) {
+        const current = header.querySelector<HTMLAnchorElement>('.desktop-navigation a[aria-current="page"]');
+        (current ?? header.querySelector<HTMLAnchorElement>('.agency-name'))?.focus({ preventScroll: true });
+      }
     });
     nav.addEventListener('click', (event) => {
       // Release scroll and focus immediately for native links, including same-page anchors.

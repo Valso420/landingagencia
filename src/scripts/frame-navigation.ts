@@ -378,8 +378,12 @@ if (frames.length > 1 && main) {
     const frame = event.target.closest<HTMLElement>('.screen-frame');
     if (frame && frame.dataset.frameScroll !== 'native') {
       releaseBoundary();
+      // Scrolling a link between pointerdown and click can cancel its activation.
+      if (event.target.matches('a:not(:focus-visible)')) return;
       const index = frames.indexOf(frame);
-      const bottom = event.target.getBoundingClientRect().bottom - frame.getBoundingClientRect().top;
+      const footer = event.target.closest('footer');
+      const target = footer && footer.offsetHeight <= innerHeight ? footer : event.target;
+      const bottom = target.getBoundingClientRect().bottom - frame.getBoundingClientRect().top;
       reveal({ index, offset: Math.max(0, bottom - innerHeight + 24) });
     } else {
       if (frame) select();

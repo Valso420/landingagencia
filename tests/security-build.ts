@@ -5,8 +5,11 @@ import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { agency } from '../src/config/agency';
+import { legalDocuments } from '../src/data/legal';
 
 const outputDirectory = fileURLToPath(new URL('../dist/', import.meta.url));
+const legalPages = ['/legal/datos-de-la-agencia/', '/legal/privacidad/', '/legal/terminos-y-condiciones/'];
+const consumerProtectionUrl = 'https://www.argentina.gob.ar/servicio/iniciar-un-reclamo-ante-defensa-del-consumidor';
 
 async function listFiles(directory: string): Promise<string[]> {
   const entries = await readdir(directory, { withFileTypes: true });
@@ -63,6 +66,49 @@ function directivesFrom(policy: string): Map<string, string[]> {
   return directives;
 }
 
+function checkFooter(html: string, tags: Tag[], hasConsultationPanel: boolean, isHomePage: boolean) {
+  const main = tags.find(tag => tag.name === 'main');
+  const footers = tags.filter(tag => tag.name === 'footer');
+  assert.equal(footers.length, 1, 'Each content page must have exactly one footer.');
+  const footer = footers[0]!;
+  const footerEnd = html.indexOf('</footer>', footer.index);
+  assert.ok(main && main.index < footer.index && footerEnd > footer.index && html.indexOf('</main>', main.index) > footerEnd,
+    'The footer must be inside main to participate in page navigation.');
+  const footerTags = tags.filter(tag => tag.index > footer.index && tag.index < footerEnd);
+
+  const legalNavigation = tags.filter(tag => tag.attributes.get('id') === 'informacion-legal');
+  assert.equal(legalNavigation.length, 1, 'The legal section must have a unique fragment target.');
+  const legalNav = legalNavigation[0]!;
+  const legalEnd = html.indexOf('</nav>', legalNav.index);
+  assert.ok(legalNav.name === 'nav' && footerTags.includes(legalNav) && legalEnd > legalNav.index && legalEnd < footerEnd,
+    'The footer must contain the legal links as a navigation landmark.');
+  const legalLinks = new Set(footerTags.filter(tag => tag.name === 'a' && tag.index > legalNav.index && tag.index < legalEnd)
+    .map(tag => tag.attributes.get('href')));
+  for (const href of [...legalPages, consumerProtectionUrl, ...agency.legal.additionalLinks.map(link => link.href)]) {
+    assert.ok(legalLinks.has(href), `The footer must link to ${href}.`);
+  }
+
+  const menu = tags.find(tag => tag.name === 'nav' && tag.attributes.get('id') === 'main-menu');
+  assert.ok(menu);
+  const menuEnd = html.indexOf('</nav>', menu.index);
+  assert.ok(tags.some(tag => tag.index > menu.index && tag.index < menuEnd && tag.name === 'a'
+    && tag.attributes.get('href') === '#informacion-legal'), 'The mobile menu must link to the legal section.');
+
+  assert.equal(footerTags.some(tag => tag.attributes.get('class')?.split(/\s+/).includes('consultation-footer-main')), hasConsultationPanel,
+    'Only home and the destination index must use the full consultation footer.');
+  const footerLinks = footerTags.filter(tag => tag.name === 'a');
+  if (hasConsultationPanel) assert.ok(footerLinks.some(tag => tag.attributes.get('href') === '/contacto/'));
+  if (isHomePage) {
+    assert.ok(footerLinks.some(tag => tag.attributes.get('href') === '#inicio' && tag.attributes.has('data-frame-link')),
+      'The home footer must preserve the native fragment and enhanced transition back to the hero.');
+  } else {
+    assert.ok(footerLinks.some(tag => tag.attributes.get('href') === '#contenido'));
+  }
+  const fiscalImage = footerTags.find(tag => tag.name === 'img' && tag.attributes.get('alt') === 'Data Fiscal de ARCA');
+  assert.equal(fiscalImage?.attributes.get('src'), agency.legal.dataFiscal?.logoPath);
+  if (agency.legal.dataFiscal) assert.ok(footerLinks.some(tag => tag.attributes.get('href') === agency.legal.dataFiscal?.href));
+}
+
 test('built pages enforce the static-site privacy policy', async context => {
   let files: string[];
   try {
@@ -72,6 +118,9 @@ test('built pages enforce the static-site privacy policy', async context => {
   }
   const pages = files.filter(path => path.endsWith('.html'));
   assert.ok(pages.length >= 5, 'The home, contact and destination pages must be generated.');
+  for (const href of legalPages) {
+    assert.ok(pages.includes(join(outputDirectory, href.slice(1), 'index.html')), `${href} must be built as a static page.`);
+  }
   assert.ok(!files.some(path => path.endsWith('.map')), 'Source maps must not be published.');
   for (const path of files.filter(path => /\.(?:html|m?js|css|json|txt|xml)$/i.test(path))) {
     const content = await readFile(path, 'utf8');
@@ -83,8 +132,12 @@ test('built pages enforce the static-site privacy policy', async context => {
     await context.test(relative(outputDirectory, path), async () => {
       const html = await readFile(path, 'utf8');
       const tags = tagsFrom(html);
+      const isHomePage = path === join(outputDirectory, 'index.html');
+      if (path !== join(outputDirectory, 'agencia', 'index.html')) {
+        checkFooter(html, tags, isHomePage || path === join(outputDirectory, 'destinos', 'index.html'), isHomePage);
+      }
       const videos = tags.filter(tag => tag.name === 'video');
-      if (path === join(outputDirectory, 'index.html')) {
+      if (isHomePage) {
         assert.equal(videos.length, 1, 'The home hero uses a single video.');
         const attributes = videos[0]!.attributes;
         assert.equal(attributes.get('data-src'), '/media/clouds.mp4');
@@ -149,6 +202,18 @@ test('built pages enforce the static-site privacy policy', async context => {
       }
     });
   }
+
+  await context.test('unpublished legal documents show a pending notice', async () => {
+    for (const [slug, sections] of Object.entries(legalDocuments)) {
+      const html = await readFile(join(outputDirectory, 'legal', slug, 'index.html'), 'utf8');
+      const tags = tagsFrom(html);
+      const pending = tags.some(tag => tag.attributes.get('class') === 'notice');
+      assert.equal(pending, sections.length === 0, slug);
+      if (slug === 'privacidad') {
+        assert.ok(tags.some(tag => tag.attributes.get('href') === 'https://www.argentina.gob.ar/aaip/datospersonales'));
+      }
+    }
+  });
 
   await context.test('contact preserves destination context without collecting or submitting data', async () => {
     const html = await readFile(join(outputDirectory, 'contacto', 'index.html'), 'utf8');

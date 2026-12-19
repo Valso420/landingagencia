@@ -7,6 +7,15 @@ interface AgencyConfig {
     whatsapp: string | null;
     instagram: string | null;
   };
+  legal: {
+    businessName: string | null;
+    cuit: string | null;
+    address: string | null;
+    openingHours: string | null;
+    rnavNumber: string | null;
+    dataFiscal: { logoPath: string; href: string } | null;
+    additionalLinks: readonly { label: string; href: string }[];
+  };
 }
 
 // Only add approved commercial details and confirmed, complete contact URLs.
@@ -14,4 +23,13 @@ export const agency: AgencyConfig = {
   name: 'AGENCIA',
   description: 'Planificación, gestión y seguimiento de viajes por Argentina y el exterior, con Sonia y Federico, licenciados en Turismo con más de 15 años de trayectoria.',
   contact: { email: null, phones: [], whatsapp: null, instagram: null },
+  legal: {
+    businessName: null,
+    cuit: null,
+    address: null,
+    openingHours: null,
+    rnavNumber: null,
+    dataFiscal: null,
+    additionalLinks: [],
+  },
 };
