@@ -1,9 +1,22 @@
 ---
+import type { ImageMetadata } from 'astro';
 import { getImage, type LocalImageProps } from 'astro:assets';
 
-type Props = Omit<LocalImageProps, 'width' | 'height' | 'densities'> & { widths: number[] };
+type Props = Omit<LocalImageProps, 'width' | 'height' | 'densities' | 'src' | 'sizes'> & {
+  src: ImageMetadata;
+  card?: boolean;
+};
 
-const image = await getImage(Astro.props);
+const { card, src, ...props } = Astro.props;
+const targetWidths = card ? [400, 552, 828, 1100, 1280] : [480, 800, 1280, 1600, 1920, 2200, 2880, 3200];
+const widths = [...new Set(targetWidths.map(width => Math.min(width, src.width)))];
+// With object-fit: cover, landscape photos scale to the slot height on phones.
+// Size the source before the horizontal crop, especially on tall displays.
+const ratio = src.width / src.height;
+const sizes = card
+  ? `(min-width: 760px) max(min(calc((100vw - 96px) / 2), 628px), ${Math.ceil(400 * ratio)}px), max(min(100vw - 48px, 420px), ${Math.ceil(420 * ratio)}px)`
+  : `max(100vw, ${Math.ceil(100 * ratio)}svh)`;
+const image = await getImage({ format: 'webp', quality: 90, ...props, src, sizes, widths });
 // Reuse the largest responsive candidate instead of generating an extra full-size fallback.
 const fallback = image.srcSet.values.at(-1)?.url ?? image.src;
 const { class: className, ...attributes } = image.attributes;

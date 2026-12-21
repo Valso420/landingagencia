@@ -1,4 +1,6 @@
 ---
+import arrowUp from '../../assets/arrow-up.svg';
+import PageBack from '../../components/PageBack.astro';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import ConsultationFooter from '../../components/ConsultationFooter.astro';
 import { agency } from '../../config/agency';
@@ -29,60 +31,164 @@ const details = [
   { label: 'Horarios de consultas y reclamos', value: consumerService?.hours },
 ].filter(item => item.value);
 const sections = slug === 'datos-de-la-agencia' ? [] : legalDocuments[slug];
+const pending = {
+  'datos-de-la-agencia': details.length ? null : 'Los datos comerciales y de contacto de la agencia están pendientes de confirmación.',
+  privacidad: sections.length ? null : 'La agencia todavía no publicó su política de privacidad.',
+  'terminos-y-condiciones': sections.length ? null : 'Las condiciones de contratación de la agencia están pendientes de publicación.',
+}[slug];
 ---
 <BaseLayout title={`${title} · ${agency.name}`} description={`${title} · ${agency.name}`}>
-  <article class="legal-page" data-header-theme="dark" data-frame-scroll="native">
+  <article class="legal-page" aria-labelledby="document-title" data-header-theme="dark" data-frame-scroll="native">
+    <PageBack />
     <div class="legal-content">
-      <a class="legal-index" href="#informacion-legal">Información legal</a>
-      <h1>{title}</h1>
-      {slug === 'datos-de-la-agencia' ? <>
-        <p>{agency.description}</p>
-        {details.length > 0 ? <dl>
-          {details.map(item => <div>
-            <dt>{item.label}</dt>
-            <dd>{item.href ? <a href={item.href}>{item.value}</a> : item.value}</dd>
-          </div>)}
-        </dl> : <p class="notice">Los datos comerciales y de contacto de la agencia están pendientes de confirmación.</p>}
-        <a href="/#agencia">Conocé a la agencia</a>
-      </> : <>
-        {sections.length > 0 ? sections.map(section => <section>
-          <h2>{section.heading}</h2>
-          {section.paragraphs.map(paragraph => <p>{paragraph}</p>)}
-        </section>) : slug === 'privacidad' ? <>
-          <p class="notice">La agencia todavía no publicó su política de privacidad.</p>
-          <h2>Consultas desde este sitio</h2>
-          <p>Podés explorar los destinos sin crear una cuenta. Si elegís un destino o una categoría, la página de contacto lo muestra para que puedas preparar tu consulta. Abrir esa página no envía ningún mensaje.</p>
+      <div class="legal-heading">
+        <h1 id="document-title">{title}</h1>
+        {pending && <p class="notice">{pending}</p>}
+      </div>
+      <div class="legal-body">
+        {slug === 'datos-de-la-agencia' ? <>
+          <p>{agency.description}</p>
+          {details.length > 0 && <dl>
+            {details.map(item => <div>
+              <dt>{item.label}</dt>
+              <dd>{item.href ? <a href={item.href}>{item.value}</a> : item.value}</dd>
+            </div>)}
+          </dl>}
+          <a class="resource" href="/#agencia">Conocé a la agencia</a>
         </> : <>
-          <p class="notice">Las condiciones de contratación de la agencia están pendientes de publicación.</p>
-          <h2>Alcance del sitio</h2>
-          <p>Los recorridos son ilustrativos. Desde este sitio podés explorar destinos y consultar cómo contactar a la agencia. No se realizan reservas ni pagos en línea.</p>
+          {sections.length > 0 ? sections.map(section => <section>
+            <h2>{section.heading}</h2>
+            {section.paragraphs.map(paragraph => <p>{paragraph}</p>)}
+          </section>) : slug === 'privacidad' ? <section>
+            <h2>Consultas desde este sitio</h2>
+            <p>Podés explorar sin crear una cuenta. Al consultar, vas a ver el destino elegido en Contacto.</p>
+            <p>Abrir Contacto no envía mensajes.</p>
+          </section> : <section>
+            <h2>Alcance del sitio</h2>
+            <p>Podés explorar destinos y preparar una consulta para la agencia. Los recorridos son ilustrativos.</p>
+            <p>No se realizan reservas ni pagos en línea.</p>
+          </section>}
+          {slug === 'privacidad' && <a class="resource" href="https://www.argentina.gob.ar/aaip/datospersonales" rel="external">
+            Protección de datos personales en la AAIP <img src={arrowUp.src} width="24" height="24" alt="" />
+          </a>}
         </>}
-        {slug === 'privacidad' && <a href="https://www.argentina.gob.ar/aaip/datospersonales" rel="external">Protección de datos personales en la AAIP</a>}
-      </>}
+      </div>
     </div>
   </article>
   <ConsultationFooter compact />
 </BaseLayout>
 <style>
+  :global(main:has(.legal-page)) {
+    display: flex;
+    flex-direction: column;
+    min-height: 100dvh;
+  }
+  :global(body:has(.legal-page)) { padding-bottom: 0; }
   .legal-page {
-    padding: calc(var(--header-height) + clamp(28px, 7svh, 80px)) 24px clamp(56px, 10svh, 112px);
+    position: relative;
+    display: grid;
+    align-items: center;
+    flex: 1 0 auto;
+    padding: var(--page-start) var(--content-inset) 24px;
     background: var(--paper);
     overflow-wrap: anywhere;
-    font-size: clamp(16px, 1.3vw, 19px);
-    line-height: 1.6;
+    line-height: 1.55;
   }
-  .legal-content { max-width: 68ch; margin-inline: auto; }
-  a { text-decoration: underline; text-underline-offset: .22em; scroll-margin-top: calc(var(--header-height) + 12px); }
-  a:hover { color: var(--muted); }
-  .legal-index { font-size: 15px; color: var(--muted); }
-  h1 { margin: 20px 0 32px; font-size: clamp(34px, 9vw, 64px); line-height: 1.05; letter-spacing: -.045em; text-wrap: balance; }
-  h2 { margin: 32px 0 12px; font-size: clamp(21px, 2vw, 28px); line-height: 1.25; letter-spacing: -.025em; }
-  p, dl { margin: 0 0 24px; }
-  .notice { color: var(--muted); border-block: 1px solid var(--line); padding-block: 18px; }
+  .legal-content {
+    width: 100%;
+    max-width: 42rem;
+    margin-inline: auto;
+    display: grid;
+    gap: 18px;
+  }
+  a {
+    text-decoration: underline;
+    text-underline-offset: .22em;
+    scroll-margin-top: calc(var(--header-height) + 12px);
+  }
+  .resource {
+    text-wrap: balance;
+    display: inline-flex;
+    width: fit-content;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    font-size: var(--type-ui);
+    font-weight: var(--weight-ui);
+  }
+  a img { flex: none; width: 20px; height: 20px; }
+  .resource img { transform: rotate(45deg); }
+  a:hover { text-decoration: underline; text-decoration-thickness: 2px; }
+  h1 {
+    font-size: clamp(2.25rem, 10.5vw, 4rem);
+    line-height: 1.04;
+    letter-spacing: var(--tracking-heading);
+    font-weight: var(--weight-heading);
+    text-wrap: balance;
+  }
+  .notice {
+    margin-top: 12px;
+    color: var(--muted);
+    max-width: 43ch;
+    text-wrap: pretty;
+  }
+  .legal-body { border-top: 1px solid var(--line); padding-top: 18px; }
+  .legal-body > * + * { margin-top: 24px; }
+  .legal-body > .resource { margin-top: 8px; }
+  h2 { font-size: clamp(1.3125rem, 2vw, 1.75rem); line-height: 1.2; letter-spacing: var(--tracking-subheading); font-weight: var(--weight-subheading); text-wrap: balance; }
+  section p { margin-top: 10px; }
+  p { text-wrap: pretty; }
+  dl { margin-bottom: 0; }
   dl > div { border-top: 1px solid var(--line); padding-block: 14px; }
   dt { color: var(--muted); font-size: .9em; }
   dd { margin: 0; }
-  @media(min-width:760px) {
-    dl > div { display: grid; grid-template-columns: 35% 1fr; gap: 24px; }
+  @media (max-width: 759px) and (max-height: 820px) {
+    .legal-page { padding-block: var(--page-start) 16px; line-height: 1.4; }
+    .legal-content { gap: 12px; }
+    .legal-body { padding-top: 12px; }
+    .notice, section p { margin-top: 8px; }
+    .legal-body > .resource { margin-top: 4px; }
+    h1 { font-size: clamp(1.875rem, 9vw, 2.25rem); }
+  }
+  @media (max-width: 759px) and (max-height: 680px) {
+    .legal-page { font-size: .9375rem; padding-block: var(--page-start) 10px; }
+    h1 { font-size: 1.75rem; }
+    h2 { font-size: 1.125rem; }
+    .legal-body > .resource { font-size: .875rem; }
+  }
+  @media (min-width: 760px) {
+    .legal-page { padding-block: var(--page-start) 36px; }
+    .legal-content {
+      max-width: var(--content-width);
+      grid-template-columns: var(--page-grid);
+      gap: var(--grid-gap);
+    }
+    .legal-heading { grid-column: 1 / 7; }
+    h1 { font-size: clamp(2rem, 4.45vw, 4rem); }
+    .notice { margin-top: 18px; }
+    .legal-body { grid-column: 7 / -1; border: 0; padding: 0; }
+    dl > div { display: grid; grid-template-columns: 35% minmax(0, 1fr); gap: 24px; }
+  }
+  @media (min-width: 1024px) {
+    h1 { font-size: var(--section-title); }
+    .notice { font-size: 1.0625rem; }
+    .legal-body { grid-column: 8 / -1; font-size: 1.125rem; }
+    .resource { font-size: 1rem; }
+  }
+  @media (min-width: 760px) and (max-height: 600px) {
+    .legal-page { padding-block: var(--page-start) 16px; }
+    .legal-body, .notice { font-size: 1rem; line-height: 1.35; }
+    h1 { font-size: 2.5rem; }
+  }
+  @media (min-width: 560px) and (max-height: 540px) {
+    .legal-page { padding-block: var(--page-start) 12px; }
+    .legal-content { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 20px; }
+    .legal-heading, .legal-body { grid-column: auto; }
+    .legal-body, .notice { line-height: 1.35; font-size: .9375rem; }
+    .legal-body { border: 0; padding: 0; }
+    h1 { font-size: clamp(1.75rem, 4vw, 2.5rem); }
+    h2 { font-size: 1.125rem; }
+    .notice, section p { margin-top: 6px; }
+    .legal-body > .resource { margin-top: 0; font-size: .875rem; }
   }
 </style>

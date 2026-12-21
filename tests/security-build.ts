@@ -99,7 +99,7 @@ function directivesFrom(policy: string): Map<string, string[]> {
   return directives;
 }
 
-function checkFooter(html: string, tags: Tag[], hasConsultationPanel: boolean, isHomePage: boolean) {
+function checkFooter(html: string, tags: Tag[], hasConsultationPanel: boolean) {
   const main = tags.find(tag => tag.name === 'main');
   const footers = tags.filter(tag => tag.name === 'footer');
   assert.equal(footers.length, 1, 'Each content page must have exactly one footer.');
@@ -131,9 +131,8 @@ function checkFooter(html: string, tags: Tag[], hasConsultationPanel: boolean, i
     'Only home and the destination index must use the full consultation footer.');
   const footerLinks = footerTags.filter(tag => tag.name === 'a');
   if (hasConsultationPanel) assert.ok(footerLinks.some(tag => tag.attributes.get('href') === '/contacto/'));
-  if (isHomePage) {
-    assert.ok(footerLinks.some(tag => tag.attributes.get('href') === '#inicio' && tag.attributes.has('data-frame-link')),
-      'The home footer must preserve the native fragment and enhanced transition back to the hero.');
+  if (hasConsultationPanel) {
+    assert.ok(!footerLinks.some(tag => hasClass(tag, 'back-to-top')), 'The footer after Exóticos must not show a return arrow.');
   } else {
     assert.ok(footerLinks.some(tag => tag.attributes.get('href') === '#contenido'));
   }
@@ -175,7 +174,7 @@ test('built pages enforce the static-site privacy policy', async context => {
       const tags = tagsFrom(html);
       const isHomePage = path === join(outputDirectory, 'index.html');
       if (path !== join(outputDirectory, 'agencia', 'index.html')) {
-        checkFooter(html, tags, isHomePage || path === join(outputDirectory, 'destinos', 'index.html'), isHomePage);
+        checkFooter(html, tags, isHomePage || path === join(outputDirectory, 'destinos', 'index.html'));
         const header = tags.find(tag => tag.name === 'header' && hasClass(tag, 'site-header'));
         assert.ok(header);
         const slug = tags.find(tag => tag.attributes.has('data-destination-page'))?.attributes.get('data-destination-slug');
@@ -291,6 +290,8 @@ test('built pages enforce the static-site privacy policy', async context => {
     for (const [slug, sections] of Object.entries(legalDocuments)) {
       const html = await readFile(join(outputDirectory, 'legal', slug, 'index.html'), 'utf8');
       const tags = tagsFrom(html);
+      const currentLink = tags.filter(tag => tag.name === 'a' && tag.attributes.get('aria-current') === 'page');
+      assert.deepEqual(currentLink.map(tag => tag.attributes.get('href')), [`/legal/${slug}/`]);
       const pending = tags.some(tag => hasClass(tag, 'notice'));
       assert.equal(pending, sections.length === 0, slug);
       if (sections.length) {
@@ -327,7 +328,7 @@ test('built pages enforce the static-site privacy policy', async context => {
     assert.ok(phoneLinks.length === phones.length && phones.every((phone, index) => phoneLinks[index] === `tel:${phone}`),
       'Expected one link per configured phone.');
     if (instagram) assert.ok(links.some(tag => tag.attributes.get('href') === instagram), 'Expected the configured Instagram link.');
-    assert.ok(links.some(tag => tag.attributes.get('id') === 'back-destination' && tag.attributes.get('href') === '/destinos/'),
+    assert.ok(tags.some(tag => tag.name === 'a' && tag.attributes.get('id') === 'back-destination' && tag.attributes.get('href') === '/destinos/'),
       'Contact must have a native return to the destination index.');
     if (!email && !whatsapp && !phones.length && !instagram) {
       assert.ok(tags.some(tag => tag.attributes.get('id') === 'contact-status'), 'The unconfirmed channel must stay explicitly pending.');
@@ -352,6 +353,7 @@ test('built pages enforce the static-site privacy policy', async context => {
     const catalogueBySlug = new Map(catalogue.map(destination => [destination.slug, destination]));
     const regionsByDestination = new Map<string, string>();
     const briefDestinations = new Set(['patagonia', 'iguazu', 'rio-de-janeiro', 'florianopolis', 'nueva-york', 'miami', 'punta-cana', 'cancun']);
+    let commonCoverLayout: string[] | undefined;
     for (const { slug, name } of catalogue) {
       assert.match(slug, /^[a-z]+(?:-[a-z]+)*$/);
       assert.ok(name.length > 0);
@@ -368,23 +370,40 @@ test('built pages enforce the static-site privacy policy', async context => {
       const brief = briefDestinations.has(slug);
       const inquiryLinks = destinationTags.filter(tag => tag.name === 'a' && tag.attributes.has('data-destination-contact'));
       const returnLinks = destinationTags.filter(tag => tag.name === 'a' && tag.attributes.has('data-destination-return'));
-      assert.deepEqual(inquiryLinks.map(tag => tag.attributes.get('href')), Array(brief ? 1 : 2).fill(`/contacto/?destino=${slug}`),
+      assert.deepEqual(inquiryLinks.map(tag => tag.attributes.get('href')), [`/contacto/?destino=${slug}`],
         `${slug} must preserve the destination on every inquiry button.`);
-      assert.deepEqual(returnLinks.map(tag => tag.attributes.get('href')), Array(brief ? 1 : 2).fill(`/destinos/?seleccion=${slug}#region-${region}`),
+      assert.deepEqual(returnLinks.map(tag => tag.attributes.get('href')), [`/destinos/?seleccion=${slug}#region-${region}`],
         `${slug} must return to its selected card on every return link.`);
       assert.ok(destinationPage);
       const cover = tagsInside(destinationHtml, destinationTags, destinationPage);
+      const summary = cover.find(tag => hasClass(tag, 'destination-summary'));
+      assert.ok(summary);
+      const summaryTags = tagsInside(destinationHtml, cover, summary);
+      const routes = destinationTags.filter(tag => tag.attributes.get('id') === 'recorrido');
+      assert.equal(routes.length, brief ? 0 : 1, `${slug} must only show an itinerary when there is one.`);
+      const route = routes[0];
+      if (route) {
+        assert.equal(route.name, 'ol');
+        assert.ok(summaryTags.includes(route), `${slug} must show the route inside its summary.`);
+        const stops = tagsInside(destinationHtml, cover, route).filter(tag => tag.name === 'li');
+        assert.ok(stops.length >= 2 && stops.length <= 3, `${slug} must show its two or three stops.`);
+      }
+      const optionalTags = new Set(route ? [route, ...tagsInside(destinationHtml, cover, route)] : []);
+      const layout = [destinationPage, ...cover].filter(tag => !optionalTags.has(tag))
+        .map(tag => [tag.name, tag.attributes.get('class')].join(' ').trim());
+      commonCoverLayout ??= layout;
+      assert.deepEqual(layout, commonCoverLayout, `${slug} must use the same cover elements and classes regardless of itinerary.`);
       checkDestinationImage(cover.find(tag => hasClass(tag, 'destination-cover-image')));
       assert.ok(cover.includes(inquiryLinks[0]!) && cover.includes(returnLinks[0]!), `${slug} must include inquiry and return links in its cover.`);
       assert.equal(destinationTags.some(tag => tag.attributes.get('id') === 'recorrido'), !brief, 'Only itinerary examples must present a list of trip stops.');
-      if (brief) {
-        assert.ok(destinationHtml.includes('Destino de ejemplo · contenido provisional'));
-      } else {
-        const consultation = destinationTags.find(tag => tag.name === 'section' && hasClass(tag, 'destination-consult'));
-        assert.ok(consultation);
-        const panel = tagsInside(destinationHtml, destinationTags, consultation);
-        assert.ok(panel.includes(inquiryLinks[1]!) && panel.includes(returnLinks[1]!), `${slug} must include inquiry and return links after the trip stops.`);
-      }
+      const subtitle = cover.find(tag => tag.name === 'p');
+      const regionName = categories.find(item => item.slug === region)?.name;
+      assert.ok(subtitle && elementText(destinationHtml, subtitle) === regionName, `${slug} must show its region under the title.`);
+      const disclaimer = cover.find(tag => tag.name === 'small');
+      assert.ok(disclaimer && elementText(destinationHtml, disclaimer) === 'Propuesta ilustrativa',
+        `${slug} must identify its content as illustrative.`);
+      assert.ok(!destinationHtml.includes('Destino de ejemplo'), 'Keep internal placeholder labels out of the published cover.');
+      assert.ok(!destinationTags.some(tag => hasClass(tag, 'destination-consult')), 'The itinerary must not add a separate consultation screen.');
     }
     for (const page of ['index.html', 'destinos/index.html']) {
       const explorerHtml = await readFile(join(outputDirectory, page), 'utf8');
@@ -398,15 +417,30 @@ test('built pages enforce the static-site privacy policy', async context => {
         const regionTags = tagsInside(explorerHtml, explorer, region);
         const title = regionTags.find(tag => tag.attributes.get('id') === region.attributes.get('aria-labelledby'));
         assert.ok(title && elementText(explorerHtml, title) === name, `${page}: ${slug} must match its name in Contact.`);
-        const regionInquiry = regionTags.find(tag => tag.name === 'a' && (hasClass(tag, 'region-category-link') || hasClass(tag, 'region-consult')));
-        assert.equal(regionInquiry?.attributes.get('href'), `/contacto/?categoria=${slug}&origen=${origin}`,
-          `${page} must offer a contextual inquiry inside ${slug}.`);
+        const guides = regionTags.filter(tag => tag.name === 'a' && tag.attributes.has('data-region-choice'));
+        assert.deepEqual(guides.map(tag => tag.attributes.get('href')), expectedCategories.filter(category => category !== slug).map(category => `#region-${category}`),
+          `${page}: ${slug} must link to all other categories without repeating the active one.`);
+        assert.ok(!regionTags.some(tag => hasClass(tag, 'region-description')), 'A category must not include a subtitle.');
+        const arrows = regionTags.filter(tag => tag.name === 'a' && tag.attributes.has('data-frame-link') && !tag.attributes.has('data-region-choice'));
+        const adjacent = [categories[index - 1], categories[index + 1]].filter(Boolean);
+        const arrowTargets = adjacent.map(item => `#region-${item!.slug}`);
+        if (index === regions.length - 1) {
+          arrowTargets.push('#contacto');
+          assert.ok(explorer.some(tag => tag.name === 'footer' && tag.attributes.get('id') === 'contacto'), 'Exóticos must point to the footer.');
+          assert.equal(arrows.at(-1)?.attributes.get('aria-label'), 'Ir a contacto e información legal');
+        }
+        assert.deepEqual(arrows.map(tag => tag.attributes.get('href')), arrowTargets,
+          `${page}: ${slug} must link to its adjacent sections in order.`);
+        adjacent.forEach((item, i) => assert.ok(arrows[i]?.attributes.get('aria-label')?.includes(item!.name)));
+        assert.ok(!regionTags.some(tag => tag.name === 'a' && tag.attributes.get('href')?.startsWith('/contacto/')),
+          `${page}: ${slug} should lead to destination pages without a separate inquiry button.`);
         const categoryQuery = `?categoria=${slug}&origen=${origin}`;
         assert.deepEqual(resolveContactContext(categoryQuery, catalogue, categories), {
           name, label: 'Categoría', contactHref: `/contacto/${categoryQuery}`,
           backHref: `${origin === 'inicio' ? '/' : '/destinos/'}#region-${slug}`,
         });
         const cards = regionTags.filter(tag => tag.name === 'li' && hasClass(tag, 'destination-card-item'));
+        assert.ok(cards.length > 0, `${page}: ${slug} must include at least one destination.`);
         const expectedCards = [...regionsByDestination].filter(([, regionSlug]) => regionSlug === slug).map(([destination]) => destination);
         assert.deepEqual(cards.map(tag => tag.attributes.get('data-destination-slug')).sort(), expectedCards.sort(),
           `${page}: all expected cards must appear once inside ${slug}.`);
@@ -421,6 +455,8 @@ test('built pages enforce the static-site privacy policy', async context => {
           const cardTags = tagsInside(explorerHtml, regionTags, card);
           checkDestinationImage(cardTags.find(tag => tag.name === 'img'));
           checkDestinationImage(regionTags.find(tag => tag.attributes.get('data-destination-background') === destination));
+          const cardTitle = cardTags.find(tag => tag.name === 'h3');
+          assert.ok(cardTitle && elementText(explorerHtml, cardTitle) === catalogueBySlug.get(destination)?.name);
           const cardLink = cardTags.find(tag => tag.name === 'a' && hasClass(tag, 'destination-card'));
           assert.equal(cardLink?.attributes.get('href'), `/destinos/${destination}/?origen=${origin}`,
             `${page}: the ${destination} card must link to its own page and keep the origin.`);

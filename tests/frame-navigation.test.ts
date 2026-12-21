@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { canControlFrameGesture, isViewportZoomed, nextFrameStop, restingFrameStop, WheelGesture, type FrameBounds } from '../src/lib/frame-navigation';
+import { canControlFrameGesture, categoryFooterStop, isViewportZoomed, nextFrameStop, requiresCategoryControl, restingFrameStop, WheelGesture, type FrameBounds } from '../src/lib/frame-navigation';
 
 test('viewport scale rounding does not disable frame navigation at default zoom', () => {
   for (const scale of [1, 1.0000001192092896, 1.0000009536743164, 1.001]) {
@@ -461,4 +461,33 @@ test('moving upward reads the remaining tall content before returning to the pre
   }
   assert.equal(offset, 0);
   assert.deepEqual(nextFrameStop(frames, viewport, viewport, -1), { index: 0, offset: 'end' });
+});
+
+
+test('category gestures do not switch categories or enter the footer', () => {
+  const frames = [{top:0,height:800,category:true},{top:800,height:800,category:true},{top:1600,height:800}];
+  assert.equal(requiresCategoryControl(frames,0,800,1),true);
+  assert.equal(requiresCategoryControl(frames,800,800,-1),true);
+  assert.equal(requiresCategoryControl(frames,800,800,1),true);
+  assert.equal(requiresCategoryControl(frames,1600,800,-1),false);
+});
+
+test('category gestures still allow tall content and the home return', () => {
+  const frames = [{top:0,height:800,nativeScroll:true},{top:800,height:1000,category:true,stopAfter:true},{top:1800,height:800,category:true}];
+  assert.equal(requiresCategoryControl(frames,800,800,-1),false);
+  assert.equal(requiresCategoryControl(frames,800,800,1),false);
+  assert.equal(requiresCategoryControl(frames,1000,800,-1),false);
+  assert.equal(requiresCategoryControl(frames,1000,800,1),true);
+  assert.equal(requiresCategoryControl(frames,1800,800,-1),true);
+});
+
+
+test('vertical scrolling jumps from any category to the footer and returns to the same category', () => {
+  const frames = [{top:0,height:800,category:true},{top:800,height:1000,category:true},{top:1800,height:900}];
+  assert.deepEqual(categoryFooterStop(frames,0,800,1,2),{index:2,offset:0});
+  assert.equal(categoryFooterStop(frames,800,800,1,2),undefined);
+  assert.deepEqual(categoryFooterStop(frames,1000,800,1,2),{index:2,offset:0});
+  assert.equal(categoryFooterStop(frames,1900,800,-1,2,{index:0,offset:0}),undefined);
+  assert.deepEqual(categoryFooterStop(frames,1800,800,-1,2,{index:0,offset:0}),{index:0,offset:0});
+  assert.deepEqual(categoryFooterStop(frames,1800,800,-1,2,{index:1,offset:200}),{index:1,offset:200});
 });

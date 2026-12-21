@@ -1,7 +1,7 @@
 import type { ImageMetadata } from 'astro';
-import japan from '../assets/japan.png';
-import portugal from '../assets/portugal.png';
-import italy from '../assets/cinque-terre.png';
+import japan from '../assets/japan.jpg';
+import portugal from '../assets/portugal.jpg';
+import italy from '../assets/cinque-terre.jpg';
 import thailand from '../assets/thailand.jpg';
 import vietnam from '../assets/vietnam.jpg';
 import indonesia from '../assets/indonesia.jpg';
@@ -29,9 +29,6 @@ interface DestinationContent {
   name: string;
   region: RegionSlug;
   selectorLabel?: string;
-  cardTitle: string;
-  cardRoute: string;
-  route: string;
   headline: string;
   description: string;
   image: ImageMetadata;
@@ -56,85 +53,94 @@ export interface Region {
   destinationSlugs: readonly string[];
 }
 
-function createBriefDestination(details: Pick<DestinationContent, 'slug' | 'name' | 'region' | 'selectorLabel' | 'image' | 'imageAlt'>): BriefDestination {
-  return {
-    ...details,
-    kind: 'brief',
-    cardTitle: details.name,
-    cardRoute: 'Destino de ejemplo',
-    route: 'Destino de ejemplo',
-    headline: 'Planificá tu próximo viaje',
-    description: `Contanos qué viaje tenés en mente y definimos las opciones para conocer ${details.name}.`,
-  };
-}
-
 // Editorial examples for the internal review; these are not bookable packages.
 export const destinations: readonly Destination[] = [
-  createBriefDestination({
+  {
     slug: 'patagonia',
     name: 'Patagonia',
     region: 'argentina',
+    kind: 'brief',
+    headline: 'Entre glaciares y lagos',
+    description: 'De los lagos de agua turquesa a las paredes de hielo de los glaciares.',
     image: patagonia,
     imageAlt: 'Frente de un glaciar junto a un lago turquesa y montañas en la Patagonia argentina.',
-  }),
-  createBriefDestination({
+  },
+  {
     slug: 'iguazu',
     name: 'Iguazú',
     region: 'argentina',
+    kind: 'brief',
+    headline: 'Las cataratas',
+    description: 'Recorré las pasarelas entre la selva y los saltos de agua del Iguazú.',
     image: iguazu,
     imageAlt: 'Saltos de las cataratas del Iguazú entre vegetación y nubes de agua.',
-  }),
-  createBriefDestination({
+  },
+  {
     slug: 'rio-de-janeiro',
     name: 'Río de Janeiro',
     region: 'brasil',
     selectorLabel: 'Río',
+    kind: 'brief',
+    headline: 'La bahía de Río',
+    description: 'Mirá la ciudad, las montañas y el mar desde el Pan de Azúcar.',
     image: rioDeJaneiro,
     imageAlt: 'Pan de Azúcar y embarcaciones en la bahía de Río de Janeiro.',
-  }),
-  createBriefDestination({
+  },
+  {
     slug: 'florianopolis',
     name: 'Florianópolis',
     region: 'brasil',
+    kind: 'brief',
+    headline: 'Playas de la isla',
+    description: 'Combiná días de playa con caminatas entre los morros de la isla.',
     image: florianopolis,
     imageAlt: 'Playa de arena y mar azul junto a colinas cubiertas de vegetación en Florianópolis.',
-  }),
-  createBriefDestination({
+  },
+  {
     slug: 'nueva-york',
     name: 'Nueva York',
     region: 'eeuu',
+    kind: 'brief',
+    headline: 'El sur de Manhattan',
+    description: 'Desde el río, seguí la silueta de los rascacielos de Manhattan.',
     image: nuevaYork,
     imageAlt: 'Rascacielos del sur de Manhattan vistos desde el agua, con el One World Trade Center.',
-  }),
-  createBriefDestination({
+  },
+  {
     slug: 'miami',
     name: 'Miami',
     region: 'eeuu',
+    kind: 'brief',
+    headline: 'A orillas de la bahía',
+    description: 'Caminá entre palmeras junto al agua con vistas al centro de Miami.',
     image: miami,
     imageAlt: 'Edificios altos y paseo costero con palmeras junto a la bahía de Miami.',
-  }),
-  createBriefDestination({
+  },
+  {
     slug: 'punta-cana',
     name: 'Punta Cana',
     region: 'caribe',
+    kind: 'brief',
+    headline: 'Playas del Caribe',
+    description: 'Pasá el día entre palmeras, playas de arena blanca y mar turquesa.',
     image: puntaCana,
     imageAlt: 'Palmeras sobre una playa de arena blanca y mar turquesa en Punta Cana.',
-  }),
-  createBriefDestination({
+  },
+  {
     slug: 'cancun',
     name: 'Cancún',
     region: 'caribe',
+    kind: 'brief',
+    headline: 'La costa de Cancún',
+    description: 'Recorré las playas de arena clara a orillas del mar Caribe.',
     image: cancun,
     imageAlt: 'Olas de agua turquesa sobre una playa de arena clara en Cancún.',
-  }),
+  },
   {
     slug: 'japon',
     name: 'Japón',
     region: 'exoticos',
     kind: 'itinerary',
-    cardTitle: 'Japón',
-    cardRoute: 'Tokio → Kioto',
-    route: 'Tokio → Kioto',
     headline: 'Tokio y Kioto',
     description: 'De las calles comerciales de Asakusa a las casas de madera de Gion.',
     image: japan,
@@ -157,13 +163,10 @@ export const destinations: readonly Destination[] = [
     name: 'Tailandia',
     region: 'exoticos',
     kind: 'itinerary',
-    cardTitle: 'Tailandia',
-    cardRoute: 'Bangkok → Chiang Mai',
-    route: 'Bangkok → Chiang Mai',
     headline: 'Bangkok y Chiang Mai',
     description: 'Templos, mercados y un recorrido entre la capital y el norte del país.',
     image: thailand,
-    imageAlt: 'Templo decorado y vegetación bajo el cielo de Tailandia.',
+    imageAlt: 'Pabellón tailandés con techos verdes y dorados.',
     stops: [
       {
         city: 'Bangkok',
@@ -182,11 +185,8 @@ export const destinations: readonly Destination[] = [
     name: 'Vietnam',
     region: 'exoticos',
     kind: 'itinerary',
-    cardTitle: 'Vietnam',
-    cardRoute: 'Hanói → Hoi An',
-    route: 'Hanói → Ha Long → Hoi An',
     headline: 'De Hanói a Hoi An',
-    description: 'Vida urbana, paisajes de la bahía y arquitectura histórica en tres paradas.',
+    description: 'De la capital a las calles de Hoi An, con una parada en Ha Long.',
     image: vietnam,
     imageAlt: 'Formaciones de roca y embarcaciones en las aguas de la bahía de Ha Long.',
     stops: [
@@ -212,11 +212,8 @@ export const destinations: readonly Destination[] = [
     name: 'Indonesia',
     region: 'exoticos',
     kind: 'itinerary',
-    cardTitle: 'Indonesia',
-    cardRoute: 'Ubud → Uluwatu',
-    route: 'Ubud → Uluwatu',
-    headline: 'Bali entre cultura y costa',
-    description: 'Un recorrido de ejemplo entre el interior de Bali y los acantilados del sur.',
+    headline: 'La isla de Bali',
+    description: 'De los talleres de Ubud a los acantilados de Uluwatu, al sur de Bali.',
     image: indonesia,
     imageAlt: 'Paisaje de Bali entre vegetación, templos y agua.',
     stops: [
@@ -237,11 +234,8 @@ export const destinations: readonly Destination[] = [
     name: 'Portugal',
     region: 'europa',
     kind: 'itinerary',
-    cardTitle: 'Portugal',
-    cardRoute: 'Lisboa → Oporto',
-    route: 'Lisboa → Oporto',
     headline: 'Del Tajo al Duero',
-    description: 'Dos ciudades junto al río, con barrios para recorrer a pie.',
+    description: 'Recorré a pie los barrios junto al río de Lisboa y Oporto.',
     image: portugal,
     imageAlt: 'Fachadas de colores y embarcaciones junto al Duero en Oporto.',
     stops: [
@@ -262,11 +256,8 @@ export const destinations: readonly Destination[] = [
     name: 'Italia',
     region: 'europa',
     kind: 'itinerary',
-    cardTitle: 'Italia',
-    cardRoute: 'Roma → Cinque Terre',
-    route: 'Roma → Florencia → Cinque Terre',
-    headline: 'Roma, Florencia y la costa',
-    description: 'Un recorrido que combina dos ciudades de arte con los pueblos de la costa ligur.',
+    headline: 'De Roma al mar',
+    description: 'De Roma a los pueblos de Cinque Terre, con una parada en Florencia.',
     image: italy,
     imageAlt: 'Casas de colores de Manarola sobre los acantilados de Cinque Terre.',
     stops: [
@@ -292,11 +283,8 @@ export const destinations: readonly Destination[] = [
     name: 'Perú',
     region: 'resto-america',
     kind: 'itinerary',
-    cardTitle: 'Perú',
-    cardRoute: 'Cusco → Machu Picchu',
-    route: 'Cusco → Machu Picchu',
     headline: 'Cusco y Machu Picchu',
-    description: 'Una propuesta de ejemplo entre la ciudad de Cusco y los paisajes andinos.',
+    description: 'Del centro de Cusco a las ruinas de Machu Picchu entre montañas.',
     image: peru,
     imageAlt: 'Ruinas de Machu Picchu entre las montañas de los Andes.',
     stops: [
@@ -317,13 +305,10 @@ export const destinations: readonly Destination[] = [
     name: 'México',
     region: 'resto-america',
     kind: 'itinerary',
-    cardTitle: 'México',
-    cardRoute: 'C. de México → Oaxaca',
-    route: 'Ciudad de México → Oaxaca',
-    headline: 'Dos ciudades de México',
-    description: 'Un recorrido de ejemplo entre la capital y Oaxaca, con foco en cultura y vida urbana.',
+    headline: 'De la capital a Oaxaca',
+    description: 'Explorá los barrios de Ciudad de México y los mercados de Oaxaca.',
     image: mexico,
-    imageAlt: 'Banderines de papel picado de colores sobre una plaza de México.',
+    imageAlt: 'Calle empedrada de San Miguel de Allende con fachadas de colores y banderines.',
     stops: [
       {
         city: 'Ciudad de México',
@@ -367,7 +352,7 @@ export const regions: readonly Region[] = [
   {
     slug: 'resto-america',
     name: 'Resto de América',
-    description: 'Perú, Colombia y otros destinos de América para descubrir a tu manera.',
+    description: 'Dos recorridos por Perú y México.',
     destinationSlugs: ['peru', 'mexico'],
   },
   {

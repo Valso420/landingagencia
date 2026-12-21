@@ -50,9 +50,33 @@ document.querySelectorAll<HTMLElement>('[data-destination-deck]').forEach(deck =
     });
   };
 
+  const arrows = deck.querySelector<HTMLElement>('.destination-gallery-arrows');
+  const previous = arrows?.querySelector<HTMLButtonElement>('[data-gallery-step="-1"]');
+  const next = arrows?.querySelector<HTMLButtonElement>('[data-gallery-step="1"]');
+  const updateArrows = () => {
+    if (!previous || !next) return;
+    const atStart = mobileLayout.matches ? index === 0 : list.scrollLeft <= 2;
+    const atEnd = mobileLayout.matches ? index === items.length - 1 : list.scrollLeft >= list.scrollWidth - list.clientWidth - 2;
+    previous.setAttribute('aria-disabled', String(atStart));
+    next.setAttribute('aria-disabled', String(atEnd));
+  };
+  if (arrows && previous && next) {
+    arrows.hidden = false;
+    [previous, next].forEach((button, i) => button.addEventListener('click', () => {
+      if (button.getAttribute('aria-disabled') === 'true') return;
+      const direction = i === 0 ? -1 : 1;
+      if (mobileLayout.matches) { void change(requestedIndex + direction); return; }
+      const step = items[1].offsetLeft - items[0].offsetLeft;
+      list.scrollBy({ left: direction * step, behavior: reducedMotion.matches ? 'instant' : 'smooth' });
+    }));
+    list.addEventListener('scroll', updateArrows, { passive: true });
+    new ResizeObserver(updateArrows).observe(list);
+  }
+
   const updateControls = () => {
     choices.forEach((choice, candidate) => choice.setAttribute('aria-pressed', String(candidate === index)));
     position.textContent = `${items[index].dataset.destinationName}, ${index + 1} de ${items.length}`;
+    updateArrows();
   };
 
   const warmImages = () => {

@@ -1,4 +1,4 @@
-import { canControlFrameGesture, isViewportZoomed, nextFrameStop, restingFrameStop, WheelGesture, type FrameStop } from '../lib/frame-navigation';
+import { canControlFrameGesture, categoryFooterStop, isViewportZoomed, nextFrameStop, requiresCategoryControl, restingFrameStop, WheelGesture, type FrameStop } from '../lib/frame-navigation';
 
 const frames = [...document.querySelectorAll<HTMLElement>('.screen-frame')];
 const main = document.querySelector('main');
@@ -18,6 +18,9 @@ if (frames.length > 1 && main) {
   const frameContents = frames.map(frame => frame.querySelector<HTMLElement>(':scope > [data-frame-content]') ?? frame);
   const boundaryIndex = frames.findIndex(frame => frame.hasAttribute('data-frame-stop'));
   const nativeBoundary = frames[boundaryIndex];
+  const footerIndex = frames.findIndex(frame => frame.matches('footer#contacto'));
+  let previousCategory: FrameStop | undefined;
+  let footerScrollSource: number | undefined;
   let boundaryEnabled = false;
   let animation = 0;
   let destination: FrameStop | undefined;
@@ -33,7 +36,7 @@ if (frames.length > 1 && main) {
   let scrollInProgress = false;
   let activeTouches = 0;
   let lastWheelTime = -Infinity;
-  let touch: { x: number; y: number; position: number; axis: 'x' | 'y' | null; consumed: boolean; native: boolean; contained: boolean; horizontal: boolean } | undefined;
+  let touch: { x: number; y: number; position: number; axis: 'x' | 'y' | null; consumed: boolean; native: boolean; contained: boolean; horizontal: boolean; footerY?: number } | undefined;
 
   frames.filter(frame => frame.dataset.frameScroll !== 'native').forEach(frame => frame.classList.add('frame-managed'));
 
@@ -42,19 +45,31 @@ if (frames.length > 1 && main) {
   const excluded = (target: EventTarget | null) => target instanceof Element && Boolean(target.closest('input, textarea, select, [contenteditable], .main-menu, .phase-tools'));
   const frameBounds = () => frames.map((frame, index) => {
     const rect = frameContents[index].getBoundingClientRect();
-    return { top: rect.top + scrollY, height: rect.height, nativeScroll: frame.dataset.frameScroll === 'native', stopAfter: frame.hasAttribute('data-frame-stop') };
+    return { top: rect.top + scrollY, height: rect.height, nativeScroll: frame.dataset.frameScroll === 'native', stopAfter: frame.hasAttribute('data-frame-stop'), category: frame.hasAttribute('data-region') };
   });
+  const footerJump = (bounds: ReturnType<typeof frameBounds>, position: number, direction: number) =>
+    categoryFooterStop(bounds, position, viewportHeight, direction, footerIndex, previousCategory);
+  const blocksCategoryChange = (bounds: ReturnType<typeof frameBounds>, position: number, direction: number) =>
+    !footerJump(bounds, position, direction) && requiresCategoryControl(bounds, position, viewportHeight, direction);
+  const controlsGesture = (bounds: ReturnType<typeof frameBounds>, position: number, direction: number) =>
+    Boolean(footerJump(bounds, position, direction)) || canControlFrameGesture(bounds, position, viewportHeight, direction);
+
   const updateTouchAction = () => {
+    if (footerScrollSource !== undefined) {
+      root.style.setProperty('--frame-touch-action', 'pan-x pinch-zoom');
+      return;
+    }
     const bounds = frameBounds();
     // Touch permissions must be set before a gesture starts, including at native boundaries.
-    const up = !canControlFrameGesture(bounds, scrollY, viewportHeight, -1);
-    const down = !canControlFrameGesture(bounds, scrollY, viewportHeight, 1);
+    const up = !blocksCategoryChange(bounds, scrollY, -1) && !controlsGesture(bounds, scrollY, -1);
+    const down = !blocksCategoryChange(bounds, scrollY, 1) && !controlsGesture(bounds, scrollY, 1);
     const vertical = up && down ? 'pan-y' : up ? 'pan-up' : down ? 'pan-down' : '';
     root.style.setProperty('--frame-touch-action', `pan-x ${vertical} pinch-zoom`);
   };
   const select = (stop?: FrameStop) => {
     if (stop) nativeNavigation = false;
     selected = stop && frames[stop.index].dataset.frameScroll !== 'native' ? stop : undefined;
+    if (selected && frames[selected.index].hasAttribute('data-region')) previousCategory = selected;
     root.classList.toggle('is-frame-controlled', Boolean(selected));
     updateTouchAction();
   };
@@ -68,7 +83,7 @@ if (frames.length > 1 && main) {
     main.style.removeProperty('--native-scroll-end');
   };
   const boundNativeScroll = () => {
-    if (!nativeBoundary || destination || zoomed()) return;
+    if (!nativeBoundary || destination || footerScrollSource !== undefined || zoomed()) return;
     const { top, bottom, height } = frameContents[boundaryIndex].getBoundingClientRect();
     // Compact desktop sections can share a viewport with their neighbor.
     // Clipping at their bottom would prevent the first category from reaching the top.
@@ -78,6 +93,40 @@ if (frames.length > 1 && main) {
     main.style.setProperty('--native-scroll-end', `${bottom - main.getBoundingClientRect().top}px`);
     main.classList.add('native-scroll-bounded');
     boundaryEnabled = true;
+  };
+  const clearFooterScroll = () => {
+    if (footerScrollSource === undefined) return;
+    const source = footerScrollSource;
+    footerScrollSource = undefined;
+    const footer = frames[footerIndex];
+    const oldTop = footer.getBoundingClientRect().top;
+    frames.slice(source + 1, footerIndex).forEach(frame => frame.removeAttribute('data-footer-scroll-skipped'));
+    if (oldTop <= 1) window.scrollTo({ top: scrollY + footer.getBoundingClientRect().top - oldTop, behavior: 'instant' });
+    root.classList.remove('is-footer-scrolling');
+    updateTouchAction();
+  };
+  const scrollFooterBy = (delta: number) => {
+    if (!delta || destination || !available()) return false;
+    const direction = Math.sign(delta);
+    if (footerScrollSource === undefined) {
+      const bounds = frameBounds();
+      const current = restingFrameStop(bounds, scrollY, viewportHeight);
+      const jump = footerJump(bounds, scrollY, direction);
+      if (!current || !jump) return false;
+      const fromFooter = current.index === footerIndex;
+      const source = fromFooter ? jump.index : current.index;
+      const footer = frames[footerIndex];
+      const oldTop = footer.getBoundingClientRect().top;
+      footerScrollSource = source;
+      root.classList.add('is-footer-scrolling');
+      releaseBoundary();
+      frames.slice(source + 1, footerIndex).forEach(frame => frame.setAttribute('data-footer-scroll-skipped', ''));
+      if (fromFooter) window.scrollTo({ top: scrollY + footer.getBoundingClientRect().top - oldTop, behavior: 'instant' });
+      updateTouchAction();
+    }
+    const start = frameContents[footerScrollSource].getBoundingClientRect().top + scrollY;
+    window.scrollTo({ top: Math.max(start, scrollY + delta), behavior: 'instant' });
+    return true;
   };
   const beyondBoundary = (target: Element | null) => Boolean(nativeBoundary && target
     && target.getBoundingClientRect().top >= nativeBoundary.getBoundingClientRect().bottom - 2);
@@ -164,7 +213,8 @@ if (frames.length > 1 && main) {
     clearTimeout(boundaryTimer);
     if (scrollPending) boundaryTimer = window.setTimeout(settleScroll, 160);
   };
-  const blurTo = async (source: HTMLElement, stop: FrameStop, onComplete?: () => void) => {
+  const frameDuration = 800;
+  const blurTo = async (source: HTMLElement, stop: FrameStop, onComplete?: () => void, duration = frameDuration) => {
     const currentRevision = revision;
     const target = frames[stop.index];
     const active = () => currentRevision === revision && available();
@@ -173,7 +223,7 @@ if (frames.length > 1 && main) {
       // Give incoming photos a short head start without delaying navigation indefinitely.
       let timeout = 0;
       await Promise.race([
-        Promise.all([...target.querySelectorAll('img')].map(async image => {
+        Promise.all([...target.querySelectorAll('img')].filter(image => !image.closest('[hidden]')).map(async image => {
           image.loading = 'eager';
           try { await image.decode(); } catch { /* A missing image must not block navigation. */ }
         })),
@@ -190,7 +240,7 @@ if (frames.length > 1 && main) {
       });
       outgoing.forEach(frame => frame.classList.add('frame-outgoing'));
       target.classList.add('frame-incoming');
-      const timing: KeyframeAnimationOptions = { duration: 800, easing: 'ease-in-out', fill: 'both' };
+      const timing: KeyframeAnimationOptions = { duration, easing: 'ease-in-out', fill: 'both' };
       effects.push(...outgoing.map(frame => frame.animate([
         { opacity: 1, filter: 'blur(0px)', transform: `translateY(${shift}px)` },
         { opacity: 0, filter: 'blur(12px)', transform: `translateY(${shift}px)` },
@@ -215,8 +265,9 @@ if (frames.length > 1 && main) {
   const advance = (direction: number) => {
     if (destination || !available()) return;
     const bounds = frameBounds();
-    if (!canControlFrameGesture(bounds, scrollY, viewportHeight, direction)) return;
-    const stop = nextFrameStop(bounds, scrollY, viewportHeight, direction);
+    if (blocksCategoryChange(bounds, scrollY, direction) || !controlsGesture(bounds, scrollY, direction)) return;
+    const footerStop = footerJump(bounds, scrollY, direction);
+    const stop = footerStop ?? nextFrameStop(bounds, scrollY, viewportHeight, direction);
     if (!stop) return;
     releaseBoundary();
     const origin = scrollY;
@@ -227,6 +278,9 @@ if (frames.length > 1 && main) {
     let sourceIndex = 0;
     bounds.forEach((frame, index) => { if (frame.top <= origin + 2) sourceIndex = index; });
     const source = frames[sourceIndex];
+    if (footerStop?.index === footerIndex && source.hasAttribute('data-region')) {
+      previousCategory = { index: sourceIndex, offset: Math.max(0, origin - bounds[sourceIndex].top) };
+    }
     const sourceBounds = source.getBoundingClientRect();
     const coversViewport = sourceBounds.top <= 2 && sourceBounds.bottom >= innerHeight - 2;
     // A partial outgoing frame cannot cover the viewport during a crossfade.
@@ -236,7 +290,7 @@ if (frames.length > 1 && main) {
     }
     const tick = (time: number) => {
       if (!available()) { cancel(); return; }
-      const progress = reducedMotion.matches ? 1 : Math.min(1, (time - start) / 800);
+      const progress = reducedMotion.matches ? 1 : Math.min(1, (time - start) / frameDuration);
       const eased = progress < .5 ? 4 * progress ** 3 : 1 - (-2 * progress + 2) ** 3 / 2;
       window.scrollTo({ top: origin + (targetPosition(stop) - origin) * eased, behavior: 'instant' });
       if (progress < 1) animation = requestAnimationFrame(tick);
@@ -262,7 +316,21 @@ if (frames.length > 1 && main) {
     const direction = Math.sign(dy);
     const nested = canScrollInside(event.target, direction);
     const eligible = vertical && !nested;
-    const allowFrame = canControlFrameGesture(frameBounds(), scrollY, viewportHeight, direction);
+    if (eligible && scrollFooterBy(dy * unit)) {
+      if (event.cancelable) event.preventDefault();
+      return;
+    }
+    if (footerScrollSource !== undefined) {
+      // Preserve the native horizontal gallery while the alternate scroll path is open.
+      return;
+    }
+    const bounds = frameBounds();
+    if (eligible && blocksCategoryChange(bounds, scrollY, direction)) {
+      wheel.consume(performance.now());
+      if (event.cancelable) event.preventDefault();
+      return;
+    }
+    const allowFrame = controlsGesture(bounds, scrollY, direction);
     const contain = !nested && Boolean(selected || destination);
     const gesture = wheel.update(dy * unit, performance.now(), Boolean(destination), eligible, allowFrame, contain);
     if (!gesture.managed) {
@@ -306,10 +374,21 @@ if (frames.length > 1 && main) {
         if (touch.horizontal && Math.abs(dx) > Math.abs(dy)) touch.axis = 'x';
         else if (Math.abs(dy) >= 8) touch.axis = 'y';
       } else touch.axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
-      if (touch.axis) touch.native = canScrollInside(event.target, Math.sign(dy))
-        || (!touch.consumed && !canControlFrameGesture(frameBounds(), touch.position, viewportHeight, Math.sign(dy)));
+      if (touch.axis) {
+        const bounds = frameBounds();
+        const direction = Math.sign(dy);
+        touch.native = canScrollInside(event.target, direction) || (!touch.consumed
+          && !blocksCategoryChange(bounds, touch.position, direction)
+          && !controlsGesture(bounds, touch.position, direction));
+      }
     }
     if (touch.axis !== 'y') return;
+    const y = event.touches[0].clientY;
+    if (!touch.consumed && !canScrollInside(event.target, Math.sign(dy)) && scrollFooterBy((touch.footerY ?? touch.y) - y)) {
+      touch.footerY = y;
+      if (event.cancelable) event.preventDefault();
+      return;
+    }
     if (touch.native) { select(); return; }
     // CSS can already prevent native panning, making the event non-cancelable.
     if (event.cancelable) event.preventDefault();
@@ -338,6 +417,7 @@ if (frames.length > 1 && main) {
     const url = new URL(link.href);
     if (url.origin !== location.origin || url.pathname !== location.pathname || url.search !== location.search) return;
     const index = frames.findIndex(frame => `#${frame.id}` === url.hash);
+    if (index >= 0) clearFooterScroll();
     const source = link.closest<HTMLElement>('.screen-frame');
     if (index < 0 || !source || source === frames[index]) return;
     event.preventDefault();
@@ -349,17 +429,24 @@ if (frames.length > 1 && main) {
       history.replaceState({ ...state, frameLinkOrigin }, '');
       history.pushState(state, '', url);
     }
+    if (index === footerIndex && source.hasAttribute('data-region')) {
+      const from = frames.indexOf(source);
+      previousCategory = { index: from, offset: Math.max(0, -frameContents[from].getBoundingClientRect().top) };
+    }
     const stop: FrameStop = { index, offset: 0 };
     destination = stop;
     root.classList.add('is-frame-transitioning');
     wheel.consume(performance.now());
-    const focusContent = () => main.focus({ preventScroll: true });
-    if (reducedMotion.matches) {
+    const target = frames[index];
+    const betweenCategories = source.hasAttribute('data-region') && target.hasAttribute('data-region');
+    const heading = target.querySelector<HTMLElement>('[data-frame-heading]');
+    const focusContent = () => (heading ?? main).focus({ preventScroll: true });
+    if (reducedMotion.matches || event.detail === 0) {
       reveal(stop);
       cancel();
       boundNativeScroll();
       focusContent();
-    } else void blurTo(source, stop, focusContent);
+    } else void blurTo(source, stop, focusContent, betweenCategories || !heading ? frameDuration : 240);
   }, { capture: true });
   // Focus navigation and history always take priority over a gesture or frame link.
   document.addEventListener('keydown', event => {
@@ -367,8 +454,19 @@ if (frames.length > 1 && main) {
     const direction = event.key === 'ArrowDown' || event.key === 'PageDown' ? 1
       : event.key === 'ArrowUp' || event.key === 'PageUp' ? -1
       : event.key === ' ' && !(event.target instanceof Element && event.target.closest('button')) ? event.shiftKey ? -1 : 1 : 0;
-    if (nativeBoundary && direction && available() && !excluded(event.target) && !event.ctrlKey && !event.metaKey && !event.altKey
-      && (destination || canControlFrameGesture(frameBounds(), scrollY, viewportHeight, direction))) {
+    if (direction && available() && !event.ctrlKey && !event.metaKey && !event.altKey
+      && !canScrollInside(event.target, direction)
+      && scrollFooterBy(direction * (event.key.startsWith('Arrow') ? 64 : viewportHeight * .85))) {
+      event.preventDefault();
+      return;
+    }
+    if (direction && available() && !event.ctrlKey && !event.metaKey && !event.altKey
+      && !canScrollInside(event.target, direction) && blocksCategoryChange(frameBounds(), scrollY, direction)) {
+      event.preventDefault();
+      return;
+    }
+    if ((nativeBoundary || (selected && (frames[selected.index].hasAttribute('data-region') || selected.index === footerIndex))) && direction && available() && !excluded(event.target) && !event.ctrlKey && !event.metaKey && !event.altKey
+      && (destination || controlsGesture(frameBounds(), scrollY, direction))) {
       event.preventDefault();
       if (!event.repeat) advance(direction);
       return;
@@ -385,6 +483,10 @@ if (frames.length > 1 && main) {
     scrollPending = false;
     if (!(event.target instanceof Element)) return;
     const frame = event.target.closest<HTMLElement>('.screen-frame');
+    if (footerScrollSource !== undefined) {
+      if (frame === frames[footerScrollSource] || frame === frames[footerIndex]) return;
+      clearFooterScroll();
+    }
     if (frame && frame.dataset.frameScroll !== 'native') {
       releaseBoundary();
       // Scrolling a link between pointerdown and click can cancel its activation.
@@ -401,6 +503,7 @@ if (frames.length > 1 && main) {
   });
   document.addEventListener('pointerdown', event => { if (event.pointerType === 'mouse') interrupt(event); });
   const restoreNavigation = () => {
+    clearFooterScroll();
     clearTimeout(boundaryTimer);
     cancel();
     select();
@@ -436,12 +539,13 @@ if (frames.length > 1 && main) {
   });
   window.addEventListener('hashchange', restoreNavigation);
   window.addEventListener('popstate', restoreNavigation);
-  window.addEventListener('pagehide', () => { activeTouches = 0; scrollInProgress = false; cancel(); select(); releaseBoundary(); });
+  window.addEventListener('pagehide', () => { clearFooterScroll(); activeTouches = 0; scrollInProgress = false; cancel(); select(); releaseBoundary(); });
   window.addEventListener('pageshow', event => requestAnimationFrame(() => {
     if (event.persisted || restoringHistory || !beyondBoundary(fragmentTarget())) boundNativeScroll();
     rememberPosition();
   }));
   window.addEventListener('scroll', () => {
+    if (footerScrollSource !== undefined) return;
     clearTimeout(boundaryTimer);
     scrollPending = true;
     scrollInProgress = true;
@@ -450,11 +554,19 @@ if (frames.length > 1 && main) {
   }, { passive: true });
   document.addEventListener('scrollend', event => {
     if (event.target !== document) return;
+    if (footerScrollSource !== undefined) {
+      if (frameContents[footerScrollSource].getBoundingClientRect().top >= -1) {
+        clearFooterScroll();
+        rememberPosition();
+      }
+      return;
+    }
     scrollInProgress = false;
     settleScroll();
   });
   const resize = (force = false) => {
     if (zoomed()) return;
+    if (footerScrollSource !== undefined) { viewportHeight = readViewportHeight(); viewportWidth = innerWidth; return; }
     const height = readViewportHeight();
     // Browser controls change the visible viewport, not the stable page dimensions.
     if (!force && innerWidth === viewportWidth && Math.abs(height - viewportHeight) < 1) return;

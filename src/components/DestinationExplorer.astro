@@ -1,6 +1,9 @@
 ---
+import PageBack from './PageBack.astro';
 import DestinationImage from './DestinationImage.astro';
 import plusIcon from '../assets/destination-plus.svg';
+import arrowUp from '../assets/arrow-up.svg';
+import chevron from '../assets/chevron-right.svg';
 import { destinations, regions } from '../data/destinations';
 import '../styles/destinations.css';
 
@@ -10,42 +13,60 @@ const origin = standalone ? 'destinos' : 'inicio';
 ---
 
 <section id="destinos" class:list={['destination-explorer', { 'destination-explorer--standalone': standalone }]} aria-label="Explorá nuestros destinos" data-destination-explorer>
-  <p class="sr-only" id="destination-carousel-help">Deslizá horizontalmente o elegí un destino debajo de la tarjeta para cambiar de propuesta. También podés usar las flechas izquierda y derecha con el foco en las tarjetas o en el selector.</p>
+  <p class="sr-only" id="destination-carousel-help">En las galerías, desplazate hacia los lados para ver más destinos. En el celular también podés elegir un destino debajo de la tarjeta. Usá las flechas izquierda y derecha al enfocar la galería.</p>
   {regions.map((region, index) => {
     const Heading = standalone && index === 0 ? 'h1' : 'h2';
     const items = region.destinationSlugs.map(slug => destinations.find(destination => destination.slug === slug)!);
     return (
-      <article id={`region-${region.slug}`} class:list={['screen-frame', 'region-panel', `region-panel--${region.slug}`, { 'region-panel--consult': items.length === 0 }]} data-region={region.slug} data-frame-stop={!standalone && index === 0 ? '' : undefined} aria-labelledby={`region-title-${region.slug}`}>
+      <article id={`region-${region.slug}`} class:list={['screen-frame', 'region-panel', `region-panel--${region.slug}`]} data-region={region.slug} data-frame-stop={!standalone && index === 0 ? '' : undefined} aria-labelledby={`region-title-${region.slug}`}>
         {items.map((destination, destinationIndex) => (
-          <DestinationImage src={destination.image} alt="" class="region-background" data-destination-background={destination.slug} data-menu-background={destinationIndex === 0 ? '' : undefined} hidden={destinationIndex !== 0} widths={[480, 800, 1280, 1920]} sizes="100vw" quality={85} loading={standalone && index === 0 && destinationIndex === 0 ? 'eager' : 'lazy'} />
+          <DestinationImage src={destination.image} alt="" class="region-background" data-destination-background={destination.slug} data-menu-background={destinationIndex === 0 ? '' : undefined} hidden={destinationIndex !== 0} loading={standalone && index === 0 && destinationIndex === 0 ? 'eager' : 'lazy'} />
         ))}
+        {standalone && <PageBack />}
         <div class="region-content" data-frame-content>
-          <Heading id={`region-title-${region.slug}`} class:list={['region-title', { 'region-title--long': region.name.length > 8 }]} tabindex="-1">{region.name}</Heading>
-          {items.length > 0 ? <div class="destination-deck" data-destination-deck>
-            <ul id={`destination-cards-${region.slug}`} class:list={['destination-cards', { 'destination-cards--four': items.length === 4 }]} aria-label={`Recorridos ilustrativos de ${region.name}`} aria-describedby="destination-carousel-help" tabindex="0">
+          <div class="region-heading">
+            <Heading id={`region-title-${region.slug}`} class="region-title" tabindex="-1" data-frame-heading>{region.name}</Heading>
+            <nav class="region-index" aria-label="Ir a otra categoría de destinos">
+              {regions.filter(category => category.slug !== region.slug).map(category => (
+                <a href={`#region-${category.slug}`} data-frame-link data-region-choice>{category.name}</a>
+              ))}
+            </nav>
+            <nav class="region-navigation" aria-label={`Categorías de destinos desde ${region.name}`}>
+              {[-1, 1].map(step => {
+                const target = regions[index + step];
+                const href = target ? `#region-${target.slug}` : step === 1 ? '#contacto' : undefined;
+                const label = target
+                  ? `Categoría ${step < 0 ? 'anterior' : 'siguiente'}: ${target.name}`
+                  : 'Ir a contacto e información legal';
+                const arrow = <img src={arrowUp.src} width="24" height="24" alt="" />;
+                return href
+                  ? <a href={href} data-frame-link aria-label={label} title={label}>{arrow}</a>
+                  : <span aria-hidden="true">{arrow}</span>;
+              })}
+            </nav>
+          </div>
+          <div class="destination-deck" data-destination-deck>
+            <ul id={`destination-cards-${region.slug}`} class:list={['destination-cards', { 'destination-cards--gallery': items.length > 2 }]} aria-label={`Destinos de ${region.name}`} aria-describedby="destination-carousel-help" tabindex="0">
               {items.map(destination => (
                 <li class="destination-card-item" data-destination-name={destination.name} data-destination-slug={destination.slug}>
                   <a class="destination-card" href={`/destinos/${destination.slug}/?origen=${origin}`} aria-label={`Ver ficha de ${destination.name}`}>
-                    <DestinationImage src={destination.image} alt={destination.imageAlt} widths={[400, 552, 828]} sizes={items.length === 4 ? '(min-width: 1200px) calc((100vw - 232px) / 4), (min-width: 760px) 45vw, 276px' : '(min-width: 1200px) calc((100vw - 184px) / 2), (min-width: 760px) 45vw, 276px'} quality={90} loading="lazy" />
-                    <div class="destination-card-copy">
-                      <h3>{destination.cardTitle}</h3>
-                      <p>{destination.cardRoute}</p>
-                    </div>
+                    <DestinationImage src={destination.image} alt={destination.imageAlt} card loading="lazy" />
+                    <h3>{destination.name}</h3>
                     <span class="destination-card-action" aria-hidden="true"><img src={plusIcon.src} width="24" height="24" alt="" /></span>
                   </a>
                 </li>
               ))}
             </ul>
+            {items.length > 2 && <div class="destination-gallery-arrows" hidden>
+              <button type="button" data-gallery-step="-1" aria-label="Destino anterior" aria-controls={`destination-cards-${region.slug}`} aria-disabled="true"><img src={chevron.src} width="24" height="24" alt="" /></button>
+              <button type="button" data-gallery-step="1" aria-label="Destino siguiente" aria-controls={`destination-cards-${region.slug}`}><img src={chevron.src} width="24" height="24" alt="" /></button>
+            </div>}
             <div class="destination-controls" role="group" aria-label={`Elegir destino en ${region.name}`} hidden>
               {items.map((destination, destinationIndex) => (
                 <button type="button" class="destination-choice" aria-label={`Mostrar ${destination.name}`} aria-controls={`destination-cards-${region.slug}`} aria-pressed={destinationIndex === 0 ? 'true' : 'false'}>{destination.selectorLabel ?? destination.name}</button>
               ))}
               <p class="destination-position sr-only" role="status" aria-live="polite" aria-atomic="true"></p>
             </div>
-          </div> : <a class="button region-consult" href={`/contacto/?categoria=${region.slug}&origen=${origin}`}>Consultar por {region.name}</a>}
-          <div class="region-summary">
-            <p class="region-description">{region.description}</p>
-            {items.length > 0 && <a class="region-category-link" href={`/contacto/?categoria=${region.slug}&origen=${origin}`}>Consultar por {region.name}</a>}
           </div>
         </div>
       </article>

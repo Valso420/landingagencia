@@ -1,0 +1,32 @@
+---
+import type { HTMLAttributes } from 'astro/types';
+import backIcon from '../assets/destination-back.svg';
+
+type Props = HTMLAttributes<'a'> & { label?: string };
+const { href = '/', label = 'Volver al inicio', ...attributes } = Astro.props;
+---
+<a class="page-back" href={href} {...attributes}>
+  <img src={backIcon.src} width="24" height="24" alt="" />
+  <span>{label}</span>
+</a>
+
+<style>
+  .page-back {
+    position: absolute;
+    top: var(--back-top);
+    left: var(--content-inset);
+    z-index: 1;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    max-width: calc(100% - 2 * var(--content-inset));
+    font: var(--weight-ui) var(--type-body)/1.35 var(--font-text);
+    color: inherit;
+    text-shadow: 0 1px 5px rgb(0 0 0 / 60%);
+  }
+  .page-back img { flex: none; }
+  :global([data-header-theme="dark"]) > .page-back { text-shadow: none; }
+  :global([data-header-theme="dark"]) > .page-back img { filter: brightness(.13); }
+  .page-back:hover span { text-decoration: underline; text-underline-offset: 4px; }
+</style>

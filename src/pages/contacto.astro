@@ -1,10 +1,11 @@
 ---
 import { Image } from 'astro:assets';
 import BaseLayout from '../layouts/BaseLayout.astro';
+import PageBack from '../components/PageBack.astro';
 import ConsultationFooter from '../components/ConsultationFooter.astro';
-import cinqueTerre from '../assets/cinque-terre.png';
+import cinqueTerre from '../assets/cinque-terre.jpg';
 import { destinations, regions } from '../data/destinations';
-import { agency } from '../config/agency';
+import { agency, contactTitle } from '../config/agency';
 import '../styles/contact.css';
 const catalogue = destinations.map(({ slug, name }) => ({ slug, name }));
 const categories = regions.map(({ slug, name }) => ({ slug, name }));
@@ -13,11 +14,12 @@ const contactPending = !email && !whatsapp && !instagram && phones.length === 0;
 ---
 <BaseLayout title={`Contacto con la agencia · ${agency.name}`} overlayHeader>
   <div class="contact-page screen-frame" data-header-theme="light" data-frame-scroll="native">
-    <Image class="contact-editorial" data-menu-background src={cinqueTerre} alt="Cinque Terre sobre la costa de Italia" widths={[400, 800, 1200]} sizes="(min-width: 1024px) min(33.333vw, calc(50vw - 227px)), (min-width: 760px) 45vw, 100vw" format="webp" loading="eager" />
+    <PageBack id="back-destination" href="/destinos/" label="Volver a destinos" />
+    <div class="contact-photo">
+      <Image class="contact-editorial" data-menu-background src={cinqueTerre} alt="Cinque Terre sobre la costa de Italia" widths={[400, 800, 1200, 1600]} sizes="(min-width: 1440px) 628px, (min-width: 760px) 44vw, 100vw" format="webp" quality={90} loading="eager" />
+    </div>
     <section class="contact-content" aria-labelledby="contact-title" data-destinations={JSON.stringify(catalogue)} data-categories={JSON.stringify(categories)}>
-      <h1 id="contact-title">Consultas <br />de viaje</h1>
-      <p class="contact-lead">Contanos qué viaje tenés en mente.</p>
-      <h2 class="contact-channel"><span>Contacto con la agencia</span><span>Contacto de la agencia</span></h2>
+      <h1 id="contact-title">{contactTitle}</h1>
       <p class="contact-destination" id="selected-destination" hidden></p>
       {email && <a class="button" href={`mailto:${email}?subject=Consulta%20de%20viaje`} data-inquiry-email>Enviar consulta por correo</a>}
       {whatsapp && <a class="button" href={whatsapp} target="_blank" rel="noopener noreferrer" data-inquiry-whatsapp>Consultar por WhatsApp <span aria-hidden="true">↗</span></a>}
@@ -27,10 +29,6 @@ const contactPending = !email && !whatsapp && !instagram && phones.length === 0;
         <button type="button" class="button" disabled aria-describedby="contact-status">Enviar consulta</button>
         <p class="contact-pending" id="contact-status">Podrás enviar tu consulta cuando la agencia confirme su canal de contacto.</p>
       </>}
-      <div class="contact-back-links">
-        <a id="back-destination" href="/destinos/">← Volver a destinos</a>
-        <a href="/">Ir al inicio ↑</a>
-      </div>
     </section>
   </div>
   <ConsultationFooter compact />
@@ -49,7 +47,7 @@ const contactPending = !email && !whatsapp && !instagram && phones.length === 0;
       selected.textContent = `${trip.label} de tu consulta: ${trip.name}`;
       selected.hidden = false;
       backLink.href = trip.backHref;
-      backLink.textContent = `← Volver a ${trip.name}`;
+      backLink.querySelector('span')!.textContent = `Volver a ${trip.name}`;
       for (const link of document.querySelectorAll<HTMLAnchorElement>('.site-header [data-header-contact]')) {
         link.href = trip.contactHref;
       }

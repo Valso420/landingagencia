@@ -39,3 +39,5 @@ export const agency: AgencyConfig = {
     additionalLinks: [],
   },
 };
+
+export const contactTitle = 'Contanos qué viaje tenés en mente.';
