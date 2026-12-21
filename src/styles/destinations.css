@@ -485,7 +485,6 @@ html.is-frame-zoomed .destination-deck.is-enhanced { touch-action: auto; }
   }
   .destination-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 400px; height: auto; margin: 0; padding: 0; gap: 24px; overflow: visible; scroll-snap-type: none; max-height: none; }
   .destination-card-item { width: 100%; }
-  .destination-controls { display: none; }
   .destination-card { transition: transform 160ms ease; }
   .destination-card > img { transition: transform 160ms ease; }
   .destination-card-copy { left: 24px; bottom: 24px; }

@@ -3,6 +3,7 @@
 !.env.example
 !.env.*.example
 /.agent-tmp/
+/.codex-attachments/
 /.codex-remote-attachments/
 /docs/project-context.local.md
 

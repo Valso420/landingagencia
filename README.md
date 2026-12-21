@@ -1,6 +1,6 @@
 # Travel agency landing
 
-Mobile-first Argentine virtual travel agency website. Built with Astro 7.4.5, TypeScript and native CSS. Astro generates static HTML. Browser JavaScript handles the menu, mobile destination card changes, regional return links, contact destination context and solar lighting. Horizontal gestures replace mobile destination cards in a stationary slot, and desktop displays the cards in a grid.
+Mobile-first Argentine virtual travel agency website. Built with Astro 7.4.14, TypeScript and native CSS. Astro generates static HTML. Browser JavaScript handles the menu, mobile destination card changes, regional return links, contact destination context and solar lighting. Horizontal gestures replace mobile destination cards in a stationary slot, and desktop displays the cards in a grid.
 
 ## Run locally
 
@@ -56,7 +56,7 @@ The LAN commands listen on `0.0.0.0`. Connect both devices to the same trusted n
 | `/destinos/iguazu/?origen=inicio` | Iguazú with a return to its category on home |
 | `/?seleccion=iguazu#region-argentina` | Home with Iguazú restored in Argentina |
 
-The sixteen valid contact destination values are `patagonia`, `iguazu`, `rio-de-janeiro`, `florianopolis`, `nueva-york`, `miami`, `punta-cana`, `cancun`, `japon`, `tailandia`, `vietnam`, `indonesia`, `portugal`, `italia`, `peru` and `mexico`. Each destination has a static page under `/destinos/<slug>/`, containing a brief summary or an illustrative itinerary. All seven categories have examples and a contextual inquiry link. The contact page shows confirmed contact details when available and collects no personal data. Only known destinations and categories are displayed, using text content. Unknown queries are ignored. Without JavaScript, navigation and destination content remain available. Query-based contact context requires JavaScript.
+The sixteen valid contact destination values are `patagonia`, `iguazu`, `rio-de-janeiro`, `florianopolis`, `nueva-york`, `miami`, `punta-cana`, `cancun`, `japon`, `tailandia`, `vietnam`, `indonesia`, `portugal`, `italia`, `peru` and `mexico`. Each destination has a static page under `/destinos/<slug>/`, containing a brief summary or an illustrative itinerary. All seven categories have examples and a contextual inquiry link. The contact page shows confirmed contact details when available and collects no personal data. Only known destinations and categories are displayed, using text content. The header links on Contacto retain the validated destination or category and origin. Unknown queries are ignored. Without JavaScript, navigation and destination content remain available. Query-based contact context requires JavaScript.
 
 The `origen` query parameter preserves whether a destination was opened from `inicio` or `destinos`, including the return from contact. Missing or unknown origins default to `destinos`. Regional return links include `seleccion=<slug>` and a `#region-<slug>` fragment so the originating explorer restores the chosen mobile card and category.
 
@@ -84,10 +84,11 @@ The silent cloud video plays automatically and loops at normal speed behind the 
 
 - `src/pages/index.astro`: the approved three-paragraph agency introduction immediately after the window hero.
 - `src/config/agency.ts` holds the approved name, description, contact channels and legal details. Use complete WhatsApp and external URLs. Leave unknown values empty. Set `legal.dataFiscal` only with a local logo path and the corresponding official URL. Add confirmed jurisdiction-specific links to `legal.additionalLinks`.
+- `legal.consumerService` in `src/config/agency.ts` is optional. Set it only after confirming the responsible area and the channels for questions and complaints (a label and complete URL for each). Leave `hours` null until service hours are confirmed. Sales channels and opening hours are configured separately.
 - `src/data/legal.ts` defines the three pages and the approved privacy and terms sections. Empty section lists display a pending notice and a description of the current site. Adding approved sections replaces that fallback on the corresponding page.
 - `src/data/destinations.ts`: typed regions, destination copy, images and itinerary stops.
 - `src/pages/destinos/[slug].astro`: shared destination template and generated static routes.
-- `src/assets/`: source images optimized by Astro during the build.
+- `src/assets/`: source images optimized by Astro during the build. `DestinationImage.astro` reuses the largest generated `srcset` candidate as `src` for catalogue cards, backgrounds and covers. Keep the requested widths in ascending order.
 - `public/fonts/`: local Montserrat and Instrument Sans variable fonts with their OFL licenses; no runtime font provider requests.
 
 Leave unconfirmed channels unset. Replace the placeholder identity and institutional copy only with approved material. Asset sources and review criteria are in [docs/review-notes.md](docs/review-notes.md).

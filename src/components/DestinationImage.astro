@@ -1,0 +1,11 @@
+---
+import { getImage, type LocalImageProps } from 'astro:assets';
+
+type Props = Omit<LocalImageProps, 'width' | 'height' | 'densities'> & { widths: number[] };
+
+const image = await getImage(Astro.props);
+// Reuse the largest responsive candidate instead of generating an extra full-size fallback.
+const fallback = image.srcSet.values.at(-1)?.url ?? image.src;
+const { class: className, ...attributes } = image.attributes;
+---
+<img src={fallback} srcset={image.srcSet.attribute || undefined} {...attributes} class={className} />

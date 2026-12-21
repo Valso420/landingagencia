@@ -12,6 +12,11 @@ interface AgencyConfig {
     cuit: string | null;
     address: string | null;
     openingHours: string | null;
+    consumerService: {
+      area: string;
+      channels: readonly { label: string; href: string }[];
+      hours: string | null;
+    } | null;
     rnavNumber: string | null;
     dataFiscal: { logoPath: string; href: string } | null;
     additionalLinks: readonly { label: string; href: string }[];
@@ -28,6 +33,7 @@ export const agency: AgencyConfig = {
     cuit: null,
     address: null,
     openingHours: null,
+    consumerService: null,
     rnavNumber: null,
     dataFiscal: null,
     additionalLinks: [],

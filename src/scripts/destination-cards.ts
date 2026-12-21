@@ -4,15 +4,18 @@ const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const mobileLayout = matchMedia('(max-width: 759px)');
 
 document.querySelectorAll<HTMLElement>('[data-destination-deck]').forEach(deck => {
+  const region = deck.closest<HTMLElement>('[data-region]');
   const list = deck.querySelector<HTMLElement>('.destination-cards');
   const items = [...deck.querySelectorAll<HTMLElement>('.destination-card-item')];
-  const backgrounds = [...deck.closest('[data-region]')!.querySelectorAll<HTMLImageElement>('[data-destination-background]')];
+  const backgrounds = [...(region?.querySelectorAll<HTMLImageElement>('[data-destination-background]') ?? [])];
   const controls = deck.querySelector<HTMLElement>('.destination-controls');
   const choices = [...deck.querySelectorAll<HTMLButtonElement>('.destination-choice')];
   const position = deck.querySelector<HTMLElement>('.destination-position');
-  if (!list || !items.length || backgrounds.length !== items.length || choices.length !== items.length || !controls || !position) return;
+  const regionSlug = region?.dataset.region;
+  if (!regionSlug || !list || !items.length || backgrounds.length !== items.length || choices.length !== items.length || !controls || !position) return;
 
-  const selectedSlug = new URLSearchParams(location.search).get('seleccion');
+  const savedSelection = () => history.state?.destinationSelections?.[regionSlug];
+  const selectedSlug = savedSelection() ?? new URLSearchParams(location.search).get('seleccion');
   let index = Math.max(0, items.findIndex(item => item.dataset.destinationSlug === selectedSlug));
   let requestedIndex = index;
   let effects: Animation[] = [];
@@ -23,6 +26,12 @@ document.querySelectorAll<HTMLElement>('[data-destination-deck]').forEach(deck =
   const wheel = new WheelGesture();
   const available = () => mobileLayout.matches && !deck.closest('main')?.inert
     && !isViewportZoomed(window.visualViewport?.scale ?? 1);
+  const rememberSelection = () => {
+    const slug = items[index].dataset.destinationSlug;
+    if (slug === savedSelection()) return;
+    const state = history.state;
+    history.replaceState({ ...state, destinationSelections: { ...state?.destinationSelections, [regionSlug]: slug } }, '');
+  };
 
   const settle = () => {
     effects.forEach(effect => effect.cancel());
@@ -77,6 +86,7 @@ document.querySelectorAll<HTMLElement>('[data-destination-deck]').forEach(deck =
     // A delayed image must not pull focus back after the visitor scrolls away.
     const transferFocus = outgoing.contains(document.activeElement) && scrollY === scrollBeforeLoad;
     index = target;
+    rememberSelection();
     const incoming = items[index];
     const incomingBackground = backgrounds[index];
     incomingBackground.hidden = false;
@@ -168,13 +178,17 @@ document.querySelectorAll<HTMLElement>('[data-destination-deck]').forEach(deck =
 
   const updateLayout = () => {
     revision++;
-    const focusedIndex = items.findIndex(item => item.contains(document.activeElement));
-    if (mobileLayout.matches && focusedIndex >= 0) index = focusedIndex;
+    const focused = document.activeElement;
+    const focusCard = !mobileLayout.matches && (focused === list || controls.contains(focused));
+    const focusedIndex = items.findIndex(item => item.contains(focused));
+    if (mobileLayout.matches && focusedIndex >= 0 && index !== focusedIndex) {
+      index = focusedIndex;
+      rememberSelection();
+    }
     requestedIndex = index;
     touch = undefined;
     suppressClick = false;
     deck.classList.toggle('is-enhanced', mobileLayout.matches);
-    controls.hidden = !mobileLayout.matches;
     if (mobileLayout.matches) {
       list.setAttribute('tabindex', '0');
       list.setAttribute('aria-describedby', 'destination-carousel-help');
@@ -184,12 +198,15 @@ document.querySelectorAll<HTMLElement>('[data-destination-deck]').forEach(deck =
     }
     settle();
     updateControls();
+    // The selector must still own focus when it hands it to the card grid.
+    if (focusCard) items[index].querySelector<HTMLAnchorElement>('a')?.focus({ preventScroll: true });
+    controls.hidden = !mobileLayout.matches;
   };
 
   const restoreSelection = () => {
-    const slug = new URLSearchParams(location.search).get('seleccion');
+    const slug = savedSelection();
     const candidate = items.findIndex(item => item.dataset.destinationSlug === slug);
-    if (candidate < 0) return;
+    if (candidate < 0 || candidate === index) return;
     revision++;
     index = candidate;
     requestedIndex = candidate;
@@ -199,6 +216,5 @@ document.querySelectorAll<HTMLElement>('[data-destination-deck]').forEach(deck =
 
   mobileLayout.addEventListener('change', updateLayout);
   window.addEventListener('popstate', restoreSelection);
-  window.addEventListener('pageshow', restoreSelection);
   updateLayout();
 });

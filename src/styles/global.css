@@ -120,6 +120,9 @@ main.native-scroll-bounded { max-height: calc(var(--native-scroll-end) + var(--v
 .site-header.has-backdrop[data-theme='dark']:not(.is-open) { background: var(--paper); }
 .site-header[data-theme='dark']:not(.is-open) .menu-toggle img { filter: invert(1); }
 .site-header:not(.menu-enhanced) { position: relative; background: var(--night); color: white; scroll-snap-align: start; }
+@media (width < 1024px) {
+  .site-header[data-theme='dark']:not(.menu-enhanced) { color: white; }
+}
 .header-inner {
   max-width: 1200px;
   height: var(--header-height);

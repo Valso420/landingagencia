@@ -1,15 +1,17 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
-import { join, relative } from 'node:path';
+import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { agency } from '../src/config/agency';
 import { legalDocuments } from '../src/data/legal';
+import { resolveContactContext } from '../src/lib/contact-context';
 
 const outputDirectory = fileURLToPath(new URL('../dist/', import.meta.url));
 const legalPages = ['/legal/datos-de-la-agencia/', '/legal/privacidad/', '/legal/terminos-y-condiciones/'];
 const consumerProtectionUrl = 'https://www.argentina.gob.ar/servicio/iniciar-un-reclamo-ante-defensa-del-consumidor';
+const assetCheckOrigin = 'https://example.invalid';
 
 async function listFiles(directory: string): Promise<string[]> {
   const entries = await readdir(directory, { withFileTypes: true });
@@ -54,6 +56,37 @@ function tagsFrom(html: string): Tag[] {
     });
   }
   return tags;
+}
+
+function hasClass(tag: Tag, className: string): boolean {
+  return tag.attributes.get('class')?.split(/\s+/).includes(className) ?? false;
+}
+
+function tagsInside(html: string, tags: Tag[], parent: Tag): Tag[] {
+  const end = html.indexOf(`</${parent.name}>`, parent.index);
+  assert.ok(end > parent.index, `Missing closing tag for ${parent.name}.`);
+  return tags.filter(tag => tag.index > parent.index && tag.index < end);
+}
+
+function elementText(html: string, tag: Tag): string {
+  const end = html.indexOf(`</${tag.name}>`, tag.index);
+  assert.ok(end > tag.index, `Missing closing tag for ${tag.name}.`);
+  return decodeAttribute(html.slice(tag.index, end).replace(/<[^>]*>/g, '')).replace(/\s+/g, ' ').trim();
+}
+
+function checkResource(url: string, files: Set<string>, description: string) {
+  assert.match(url, /^\/(?!\/)/, `${description} must use a local resource.`);
+  const { origin, pathname } = new URL(url, assetCheckOrigin);
+  assert.equal(origin, assetCheckOrigin, `${description} must use a local resource.`);
+  assert.ok(files.has(join(outputDirectory, decodeURIComponent(pathname))), `Missing resource: ${description}=${url}`);
+}
+
+function checkDestinationImage(image: Tag | undefined) {
+  assert.ok(image?.name === 'img', 'Missing destination image.');
+  const candidates = image.attributes.get('srcset')?.split(',').map(entry => entry.trim().split(/\s+/));
+  assert.ok(candidates?.length, 'Destination images require responsive candidates.');
+  const largest = candidates.reduce((a, b) => parseInt(b[1]!, 10) > parseInt(a[1]!, 10) ? b : a);
+  assert.equal(image.attributes.get('src'), largest[0], 'Reuse the largest candidate as the fallback image.');
 }
 
 function directivesFrom(policy: string): Map<string, string[]> {
@@ -104,9 +137,16 @@ function checkFooter(html: string, tags: Tag[], hasConsultationPanel: boolean, i
   } else {
     assert.ok(footerLinks.some(tag => tag.attributes.get('href') === '#contenido'));
   }
+  const { businessName, cuit, rnavNumber, dataFiscal } = agency.legal;
+  const registration = footerTags.find(tag => tag.name === 'small');
+  const registrationText = [businessName, cuit && `CUIT ${cuit}`, rnavNumber && `RNAV ${rnavNumber}`].filter(Boolean).join(' · ');
+  assert.equal(registration ? elementText(html, registration) : '', registrationText);
   const fiscalImage = footerTags.find(tag => tag.name === 'img' && tag.attributes.get('alt') === 'Data Fiscal de ARCA');
-  assert.equal(fiscalImage?.attributes.get('src'), agency.legal.dataFiscal?.logoPath);
-  if (agency.legal.dataFiscal) assert.ok(footerLinks.some(tag => tag.attributes.get('href') === agency.legal.dataFiscal?.href));
+  assert.equal(fiscalImage?.attributes.get('src'), dataFiscal?.logoPath);
+  if (dataFiscal) {
+    assert.ok(fiscalImage && footerLinks.some(tag => tag.attributes.get('href') === dataFiscal.href && tagsInside(html, tags, tag).includes(fiscalImage)),
+      'The Data Fiscal image must link to its configured portal.');
+  }
 }
 
 test('built pages enforce the static-site privacy policy', async context => {
@@ -117,6 +157,7 @@ test('built pages enforce the static-site privacy policy', async context => {
     throw new Error('Build the site with npm run build before running the security checks.', { cause: error });
   }
   const pages = files.filter(path => path.endsWith('.html'));
+  const builtFiles = new Set(files);
   assert.ok(pages.length >= 5, 'The home, contact and destination pages must be generated.');
   for (const href of legalPages) {
     assert.ok(pages.includes(join(outputDirectory, href.slice(1), 'index.html')), `${href} must be built as a static page.`);
@@ -135,6 +176,12 @@ test('built pages enforce the static-site privacy policy', async context => {
       const isHomePage = path === join(outputDirectory, 'index.html');
       if (path !== join(outputDirectory, 'agencia', 'index.html')) {
         checkFooter(html, tags, isHomePage || path === join(outputDirectory, 'destinos', 'index.html'), isHomePage);
+        const header = tags.find(tag => tag.name === 'header' && hasClass(tag, 'site-header'));
+        assert.ok(header);
+        const slug = tags.find(tag => tag.attributes.has('data-destination-page'))?.attributes.get('data-destination-slug');
+        const contactLinks = tagsInside(html, tags, header).filter(tag => tag.name === 'a' && tag.attributes.has('data-header-contact'));
+        assert.deepEqual(contactLinks.map(tag => tag.attributes.get('href')), Array(4).fill(slug ? `/contacto/?destino=${slug}` : '/contacto/'),
+          'Both header and menu must expose Contacto and Consultar for the current page.');
       }
       const videos = tags.filter(tag => tag.name === 'video');
       if (isHomePage) {
@@ -191,24 +238,70 @@ test('built pages enforce the static-site privacy policy', async context => {
         assert.ok(![...tag.attributes.keys()].some(name => /^on[a-z]+$/.test(name)), 'Inline event handlers must not be emitted.');
         for (const name of ['src', 'poster', ...(tag.name === 'video' ? ['data-src'] : []), ...(tag.name === 'link' ? ['href'] : [])]) {
           const value = tag.attributes.get(name);
-          if (value !== undefined) assert.ok(value.startsWith('/') && !value.startsWith('//'), `Resource must be same-origin: ${tag.name}[${name}]=${value}`);
+          if (value !== undefined) checkResource(value, builtFiles, `${tag.name}[${name}]`);
         }
         const srcset = tag.attributes.get('srcset');
         if (srcset) {
           for (const candidate of srcset.split(',')) {
-            assert.match(candidate.trim(), /^\/(?!\/)/, 'Responsive images must use local resources.');
+            const url = candidate.trim().split(/\s+/, 1)[0]!;
+            checkResource(url, builtFiles, 'Responsive image');
           }
         }
       }
     });
   }
 
-  await context.test('unpublished legal documents show a pending notice', async () => {
+  await context.test('legal pages show approved details and documents or their pending notice', async () => {
+    const agencyHtml = await readFile(join(outputDirectory, 'legal', 'datos-de-la-agencia', 'index.html'), 'utf8');
+    const agencyTags = tagsFrom(agencyHtml);
+    const { businessName, cuit, address, openingHours, rnavNumber, consumerService } = agency.legal;
+    const { email, phones, whatsapp, instagram } = agency.contact;
+    const expectedDetails = [
+      { label: 'Razón social', value: businessName },
+      { label: 'CUIT', value: cuit },
+      { label: 'Domicilio', value: address },
+      { label: 'Registro Nacional de Agencias de Viajes', value: rnavNumber },
+      { label: 'Horarios de atención', value: openingHours },
+      { label: 'Correo electrónico', value: email, href: email && `mailto:${email}` },
+      ...phones.map(phone => ({ label: 'Teléfono', value: phone, href: `tel:${phone}` })),
+      { label: 'WhatsApp', value: whatsapp && 'Consultar por WhatsApp', href: whatsapp },
+      { label: 'Instagram', value: instagram && 'Ver perfil', href: instagram },
+      { label: 'Área responsable de atención al consumidor', value: consumerService?.area },
+      ...(consumerService?.channels.map(channel => ({ label: 'Consultas y reclamos', value: channel.label, href: channel.href })) ?? []),
+      { label: 'Horarios de consultas y reclamos', value: consumerService?.hours },
+    ].filter(detail => detail.value).sort((a, b) => a.label.localeCompare(b.label));
+    const fields = agencyTags.filter(tag => tag.name === 'dt' || tag.name === 'dd');
+    assert.equal(fields.length, expectedDetails.length * 2, 'Render only the configured details.');
+    assert.equal(agencyTags.some(tag => hasClass(tag, 'notice')), expectedDetails.length === 0);
+    const renderedDetails = expectedDetails.map((_, index) => {
+      const term = fields[index * 2]!;
+      const value = fields[index * 2 + 1]!;
+      assert.equal(term.name, 'dt');
+      assert.equal(value.name, 'dd');
+      const link = tagsInside(agencyHtml, agencyTags, value).find(tag => tag.name === 'a');
+      return { label: elementText(agencyHtml, term), value: elementText(agencyHtml, value), href: link?.attributes.get('href') };
+    }).sort((a, b) => a.label.localeCompare(b.label));
+    for (const [index, detail] of expectedDetails.entries()) {
+      const rendered = renderedDetails[index]!;
+      assert.equal(rendered.label, detail.label);
+      assert.ok(rendered.value === detail.value?.replace(/\s+/g, ' ').trim(), `Expected the configured ${detail.label}.`);
+      assert.ok(rendered.href === (detail.href || undefined), `Invalid link for ${detail.label}.`);
+    }
+
     for (const [slug, sections] of Object.entries(legalDocuments)) {
       const html = await readFile(join(outputDirectory, 'legal', slug, 'index.html'), 'utf8');
       const tags = tagsFrom(html);
-      const pending = tags.some(tag => tag.attributes.get('class') === 'notice');
+      const pending = tags.some(tag => hasClass(tag, 'notice'));
       assert.equal(pending, sections.length === 0, slug);
+      if (sections.length) {
+        const article = tags.find(tag => hasClass(tag, 'legal-page'));
+        assert.ok(article);
+        const documentText = tagsInside(html, tags, article).filter(tag => tag.name === 'h2' || tag.name === 'p');
+        assert.deepEqual(documentText.map(tag => [tag.name, elementText(html, tag)]), sections.flatMap(section => [
+          ['h2', section.heading.replace(/\s+/g, ' ').trim()],
+          ...section.paragraphs.map(paragraph => ['p', paragraph.replace(/\s+/g, ' ').trim()]),
+        ]));
+      }
       if (slug === 'privacidad') {
         assert.ok(tags.some(tag => tag.attributes.get('href') === 'https://www.argentina.gob.ar/aaip/datospersonales'));
       }
@@ -221,42 +314,118 @@ test('built pages enforce the static-site privacy policy', async context => {
     assert.ok(!tags.some(tag => ['form', 'input', 'textarea'].includes(tag.name)), 'Contact must not collect personal data or provide native submission.');
     assert.ok(!tags.some(tag => tag.attributes.get('type') === 'submit' || tag.attributes.has('formaction')), 'Submit controls must not be emitted.');
     const { email, whatsapp, phones, instagram } = agency.contact;
+    const panel = tags.find(tag => hasClass(tag, 'contact-content'));
+    assert.ok(panel);
+    const links = tagsInside(html, tags, panel).filter(tag => tag.name === 'a');
+    const emailLink = links.find(tag => tag.attributes.has('data-inquiry-email'));
+    const whatsappLink = links.find(tag => tag.attributes.has('data-inquiry-whatsapp'));
+    assert.equal(Boolean(emailLink), Boolean(email));
+    assert.equal(Boolean(whatsappLink), Boolean(whatsapp));
+    if (email) assert.ok(emailLink?.attributes.get('href')?.startsWith(`mailto:${email}?`), 'Expected the configured email link.');
+    if (whatsapp) assert.ok(whatsappLink?.attributes.get('href') === whatsapp, 'Expected the configured WhatsApp link.');
+    const phoneLinks = links.map(tag => tag.attributes.get('href')).filter(href => href?.startsWith('tel:'));
+    assert.ok(phoneLinks.length === phones.length && phones.every((phone, index) => phoneLinks[index] === `tel:${phone}`),
+      'Expected one link per configured phone.');
+    if (instagram) assert.ok(links.some(tag => tag.attributes.get('href') === instagram), 'Expected the configured Instagram link.');
+    assert.ok(links.some(tag => tag.attributes.get('id') === 'back-destination' && tag.attributes.get('href') === '/destinos/'),
+      'Contact must have a native return to the destination index.');
     if (!email && !whatsapp && !phones.length && !instagram) {
       assert.ok(tags.some(tag => tag.attributes.get('id') === 'contact-status'), 'The unconfirmed channel must stay explicitly pending.');
       assert.ok(tags.some(tag => tag.name === 'button' && tag.attributes.has('disabled') && tag.attributes.get('aria-describedby') === 'contact-status'));
     } else {
       assert.ok(!tags.some(tag => tag.attributes.get('id') === 'contact-status'));
-      if (email) assert.ok(tags.some(tag => tag.attributes.get('href')?.startsWith(`mailto:${email}?`)));
-      if (whatsapp) assert.ok(tags.some(tag => tag.attributes.get('href') === whatsapp));
     }
     assert.ok(tags.find(tag => tag.attributes.get('id') === 'selected-destination')?.attributes.has('hidden'), 'Unknown destination queries must start without a selected destination.');
-    const catalogue = JSON.parse(tags.find(tag => tag.attributes.has('data-destinations'))?.attributes.get('data-destinations') ?? '[]') as { slug: string; name: string }[];
+    const catalogue = JSON.parse(panel.attributes.get('data-destinations') ?? '[]') as { slug: string; name: string }[];
+    const categories = JSON.parse(panel.attributes.get('data-categories') ?? '[]') as { slug: string; name: string }[];
+    assert.equal(resolveContactContext('?destino=unknown&origen=inicio', catalogue, categories), null);
+    assert.deepEqual(resolveContactContext('?destino=japon&categoria=europa&origen=unknown', catalogue, categories),
+      resolveContactContext('?destino=japon&origen=destinos', catalogue, categories));
     assert.equal(catalogue.length, 16, 'Every editorial destination must be available to the contact flow.');
     assert.equal(new Set(catalogue.map(item => item.slug)).size, catalogue.length);
+    const destinationHtmlPaths = pages.filter(path => path.startsWith(join(outputDirectory, 'destinos') + sep)
+      && path !== join(outputDirectory, 'destinos', 'index.html'));
+    assert.deepEqual(destinationHtmlPaths, catalogue.map(destination => join(outputDirectory, 'destinos', destination.slug, 'index.html')).sort(),
+      'Every built destination page must appear in the contact flow.');
+    const expectedCategories = ['argentina', 'brasil', 'eeuu', 'caribe', 'resto-america', 'europa', 'exoticos'];
+    assert.deepEqual(categories.map(category => category.slug), expectedCategories);
+    const catalogueBySlug = new Map(catalogue.map(destination => [destination.slug, destination]));
+    const regionsByDestination = new Map<string, string>();
     const briefDestinations = new Set(['patagonia', 'iguazu', 'rio-de-janeiro', 'florianopolis', 'nueva-york', 'miami', 'punta-cana', 'cancun']);
     for (const { slug, name } of catalogue) {
       assert.match(slug, /^[a-z]+(?:-[a-z]+)*$/);
       assert.ok(name.length > 0);
       const destinationHtml = await readFile(join(outputDirectory, 'destinos', slug, 'index.html'), 'utf8');
       const destinationTags = tagsFrom(destinationHtml);
-      assert.ok(destinationTags.some(tag => tag.name === 'a' && tag.attributes.get('href') === `/contacto/?destino=${slug}`), `${slug} must retain its destination when starting an inquiry.`);
       const destinationPage = destinationTags.find(tag => tag.attributes.has('data-destination-page'));
       assert.equal(destinationPage?.attributes.get('data-destination-slug'), slug);
       const region = destinationPage?.attributes.get('data-destination-region');
-      assert.ok(region);
-      assert.ok(destinationTags.some(tag => tag.attributes.has('data-destination-return') && tag.attributes.get('href') === `/destinos/?seleccion=${slug}#region-${region}`), `${slug} must return to its selected card with a native fallback.`);
-      assert.equal(destinationTags.some(tag => tag.attributes.get('id') === 'recorrido'), !briefDestinations.has(slug), 'Only itinerary examples must present a list of trip stops.');
-      if (briefDestinations.has(slug)) assert.ok(destinationHtml.includes('Destino de ejemplo · contenido provisional'));
-    }
-    const expectedCategories = ['argentina', 'brasil', 'eeuu', 'caribe', 'resto-america', 'europa', 'exoticos'];
-    for (const page of ['index.html', 'destinos/index.html']) {
-      const explorer = tagsFrom(await readFile(join(outputDirectory, page), 'utf8'));
-      const origin = page === 'index.html' ? 'inicio' : 'destinos';
-      assert.deepEqual(explorer.filter(tag => tag.attributes.has('data-region')).map(tag => tag.attributes.get('data-region')), expectedCategories);
-      for (const slug of expectedCategories) {
-        assert.ok(explorer.some(tag => tag.name === 'a' && tag.attributes.get('href') === `/contacto/?categoria=${slug}&origen=${origin}`), `${page} must offer an inquiry for ${slug} and retain its origin.`);
+      assert.ok(region && expectedCategories.includes(region));
+      regionsByDestination.set(slug, region);
+      const title = destinationTags.find(tag => tag.name === 'h1' && tag.attributes.get('id') === 'destination-name');
+      assert.ok(title && elementText(destinationHtml, title) === name, `${slug} must match its name in Contact.`);
+
+      const brief = briefDestinations.has(slug);
+      const inquiryLinks = destinationTags.filter(tag => tag.name === 'a' && tag.attributes.has('data-destination-contact'));
+      const returnLinks = destinationTags.filter(tag => tag.name === 'a' && tag.attributes.has('data-destination-return'));
+      assert.deepEqual(inquiryLinks.map(tag => tag.attributes.get('href')), Array(brief ? 1 : 2).fill(`/contacto/?destino=${slug}`),
+        `${slug} must preserve the destination on every inquiry button.`);
+      assert.deepEqual(returnLinks.map(tag => tag.attributes.get('href')), Array(brief ? 1 : 2).fill(`/destinos/?seleccion=${slug}#region-${region}`),
+        `${slug} must return to its selected card on every return link.`);
+      assert.ok(destinationPage);
+      const cover = tagsInside(destinationHtml, destinationTags, destinationPage);
+      checkDestinationImage(cover.find(tag => hasClass(tag, 'destination-cover-image')));
+      assert.ok(cover.includes(inquiryLinks[0]!) && cover.includes(returnLinks[0]!), `${slug} must include inquiry and return links in its cover.`);
+      assert.equal(destinationTags.some(tag => tag.attributes.get('id') === 'recorrido'), !brief, 'Only itinerary examples must present a list of trip stops.');
+      if (brief) {
+        assert.ok(destinationHtml.includes('Destino de ejemplo · contenido provisional'));
+      } else {
+        const consultation = destinationTags.find(tag => tag.name === 'section' && hasClass(tag, 'destination-consult'));
+        assert.ok(consultation);
+        const panel = tagsInside(destinationHtml, destinationTags, consultation);
+        assert.ok(panel.includes(inquiryLinks[1]!) && panel.includes(returnLinks[1]!), `${slug} must include inquiry and return links after the trip stops.`);
       }
-      for (const { slug } of catalogue) assert.ok(explorer.some(tag => tag.name === 'a' && tag.attributes.get('href') === `/destinos/${slug}/?origen=${origin}`), `${page} must expose the ${slug} example and retain its origin.`);
+    }
+    for (const page of ['index.html', 'destinos/index.html']) {
+      const explorerHtml = await readFile(join(outputDirectory, page), 'utf8');
+      const explorer = tagsFrom(explorerHtml);
+      const origin = page === 'index.html' ? 'inicio' : 'destinos';
+      const regions = explorer.filter(tag => tag.name === 'article' && tag.attributes.has('data-region'));
+      assert.deepEqual(regions.map(tag => tag.attributes.get('data-region')), expectedCategories);
+      for (const [index, region] of regions.entries()) {
+        const { slug, name } = categories[index]!;
+        assert.equal(region.attributes.get('id'), `region-${slug}`);
+        const regionTags = tagsInside(explorerHtml, explorer, region);
+        const title = regionTags.find(tag => tag.attributes.get('id') === region.attributes.get('aria-labelledby'));
+        assert.ok(title && elementText(explorerHtml, title) === name, `${page}: ${slug} must match its name in Contact.`);
+        const regionInquiry = regionTags.find(tag => tag.name === 'a' && (hasClass(tag, 'region-category-link') || hasClass(tag, 'region-consult')));
+        assert.equal(regionInquiry?.attributes.get('href'), `/contacto/?categoria=${slug}&origen=${origin}`,
+          `${page} must offer a contextual inquiry inside ${slug}.`);
+        const categoryQuery = `?categoria=${slug}&origen=${origin}`;
+        assert.deepEqual(resolveContactContext(categoryQuery, catalogue, categories), {
+          name, label: 'Categoría', contactHref: `/contacto/${categoryQuery}`,
+          backHref: `${origin === 'inicio' ? '/' : '/destinos/'}#region-${slug}`,
+        });
+        const cards = regionTags.filter(tag => tag.name === 'li' && hasClass(tag, 'destination-card-item'));
+        const expectedCards = [...regionsByDestination].filter(([, regionSlug]) => regionSlug === slug).map(([destination]) => destination);
+        assert.deepEqual(cards.map(tag => tag.attributes.get('data-destination-slug')).sort(), expectedCards.sort(),
+          `${page}: all expected cards must appear once inside ${slug}.`);
+        for (const card of cards) {
+          const destination = card.attributes.get('data-destination-slug')!;
+          assert.equal(card.attributes.get('data-destination-name'), catalogueBySlug.get(destination)?.name);
+          const query = `?destino=${destination}&origen=${origin}`;
+          assert.deepEqual(resolveContactContext(query, catalogue, categories), {
+            name: catalogueBySlug.get(destination)?.name, label: 'Destino',
+            contactHref: `/contacto/${query}`, backHref: `/destinos/${destination}/?origen=${origin}`,
+          });
+          const cardTags = tagsInside(explorerHtml, regionTags, card);
+          checkDestinationImage(cardTags.find(tag => tag.name === 'img'));
+          checkDestinationImage(regionTags.find(tag => tag.attributes.get('data-destination-background') === destination));
+          const cardLink = cardTags.find(tag => tag.name === 'a' && hasClass(tag, 'destination-card'));
+          assert.equal(cardLink?.attributes.get('href'), `/destinos/${destination}/?origen=${origin}`,
+            `${page}: the ${destination} card must link to its own page and keep the origin.`);
+        }
+      }
     }
   });
 });

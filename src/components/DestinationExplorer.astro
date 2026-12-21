@@ -1,5 +1,5 @@
 ---
-import { Image } from 'astro:assets';
+import DestinationImage from './DestinationImage.astro';
 import plusIcon from '../assets/destination-plus.svg';
 import { destinations, regions } from '../data/destinations';
 import '../styles/destinations.css';
@@ -17,7 +17,7 @@ const origin = standalone ? 'destinos' : 'inicio';
     return (
       <article id={`region-${region.slug}`} class:list={['screen-frame', 'region-panel', `region-panel--${region.slug}`, { 'region-panel--consult': items.length === 0 }]} data-region={region.slug} data-frame-stop={!standalone && index === 0 ? '' : undefined} aria-labelledby={`region-title-${region.slug}`}>
         {items.map((destination, destinationIndex) => (
-          <Image src={destination.image} alt="" class="region-background" data-destination-background={destination.slug} data-menu-background={destinationIndex === 0 ? '' : undefined} hidden={destinationIndex !== 0} widths={[480, 800, 1280, 1920]} sizes="100vw" quality={85} loading={standalone && index === 0 && destinationIndex === 0 ? 'eager' : 'lazy'} />
+          <DestinationImage src={destination.image} alt="" class="region-background" data-destination-background={destination.slug} data-menu-background={destinationIndex === 0 ? '' : undefined} hidden={destinationIndex !== 0} widths={[480, 800, 1280, 1920]} sizes="100vw" quality={85} loading={standalone && index === 0 && destinationIndex === 0 ? 'eager' : 'lazy'} />
         ))}
         <div class="region-content" data-frame-content>
           <Heading id={`region-title-${region.slug}`} class:list={['region-title', { 'region-title--long': region.name.length > 8 }]} tabindex="-1">{region.name}</Heading>
@@ -26,7 +26,7 @@ const origin = standalone ? 'destinos' : 'inicio';
               {items.map(destination => (
                 <li class="destination-card-item" data-destination-name={destination.name} data-destination-slug={destination.slug}>
                   <a class="destination-card" href={`/destinos/${destination.slug}/?origen=${origin}`} aria-label={`Ver ficha de ${destination.name}`}>
-                    <Image src={destination.image} alt={destination.imageAlt} widths={[400, 552, 828]} sizes={items.length === 4 ? '(min-width: 1200px) calc((100vw - 232px) / 4), (min-width: 760px) 45vw, 276px' : '(min-width: 1200px) calc((100vw - 184px) / 2), (min-width: 760px) 45vw, 276px'} quality={90} loading="lazy" />
+                    <DestinationImage src={destination.image} alt={destination.imageAlt} widths={[400, 552, 828]} sizes={items.length === 4 ? '(min-width: 1200px) calc((100vw - 232px) / 4), (min-width: 760px) 45vw, 276px' : '(min-width: 1200px) calc((100vw - 184px) / 2), (min-width: 760px) 45vw, 276px'} quality={90} loading="lazy" />
                     <div class="destination-card-copy">
                       <h3>{destination.cardTitle}</h3>
                       <p>{destination.cardRoute}</p>
@@ -59,7 +59,7 @@ const origin = standalone ? 'destinos' : 'inicio';
   const explorer = document.querySelector<HTMLElement>('[data-destination-explorer]');
 
   if (explorer) {
-    const restoreRegion = () => {
+    const openRequestedRegion = () => {
       const regionHash = location.hash.startsWith('#region-');
       if (location.hash && location.hash !== '#destinos' && !regionHash) return;
       const parameters = new URLSearchParams(location.search);
@@ -74,15 +74,14 @@ const origin = standalone ? 'destinos' : 'inicio';
       if (location.hash !== `#${panel.id}`) {
         const url = new URL(location.href);
         url.hash = panel.id;
-        history.replaceState(null, '', url);
+        history.replaceState(history.state, '', url);
       }
       panel.scrollIntoView({ block: 'start', behavior: 'instant' });
     };
 
-    restoreRegion();
-    window.addEventListener('load', restoreRegion, { once: true });
-    document.fonts.ready.then(restoreRegion);
-    window.addEventListener('popstate', restoreRegion);
-    window.addEventListener('hashchange', restoreRegion);
+    // The fragment opens the requested region on entry. A history traversal
+    // restores the last position within the entry, which may be elsewhere.
+    const navigation = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
+    if (navigation?.type !== 'back_forward') openRequestedRegion();
   }
 </script>

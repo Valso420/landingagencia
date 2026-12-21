@@ -5,6 +5,7 @@ const main = document.querySelector('main');
 
 if (frames.length > 1 && main) {
   const root = document.documentElement;
+  const browserNavigation = (window as Window & { navigation?: EventTarget }).navigation;
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const wheel = new WheelGesture();
   const readViewportHeight = () => {
@@ -24,6 +25,7 @@ if (frames.length > 1 && main) {
   let effects: Animation[] = [];
   let selected: FrameStop | undefined;
   let nativeNavigation = false;
+  let historyFrame = 0;
   let resizeFrame = 0;
   let boundaryTimer = 0;
   const supportsScrollEnd = 'onscrollend' in document;
@@ -339,7 +341,14 @@ if (frames.length > 1 && main) {
     const source = link.closest<HTMLElement>('.screen-frame');
     if (index < 0 || !source || source === frames[index]) return;
     event.preventDefault();
-    if (url.href !== location.href) history.pushState(null, '', url);
+    if (url.href !== location.href) {
+      const state = { ...history.state };
+      delete state.frameLinkOrigin;
+      // The origin entry can have a fragment for a different frame.
+      const frameLinkOrigin = { id: source.id, offset: -source.getBoundingClientRect().top };
+      history.replaceState({ ...state, frameLinkOrigin }, '');
+      history.pushState(state, '', url);
+    }
     const stop: FrameStop = { index, offset: 0 };
     destination = stop;
     root.classList.add('is-frame-transitioning');
@@ -397,15 +406,34 @@ if (frames.length > 1 && main) {
     select();
     nativeNavigation = true;
     releaseBoundary();
-    requestAnimationFrame(() => {
-      const target = fragmentTarget();
-      if (beyondBoundary(target)) {
-        target?.scrollIntoView({ block: 'start', behavior: 'instant' });
-        nativeNavigation = false;
-        rememberPosition();
-      } else boundNativeScroll();
+    cancelAnimationFrame(historyFrame);
+    historyFrame = requestAnimationFrame(() => {
+      historyFrame = 0;
+      const origin = history.state?.frameLinkOrigin;
+      if (origin) {
+        const frame = frames.find(frame => frame.id === origin.id);
+        if (frame && Number.isFinite(origin.offset)) {
+          window.scrollTo({ top: scrollY + frame.getBoundingClientRect().top + origin.offset, behavior: 'instant' });
+        }
+        // Subsequent traversals can use the browser's saved position again.
+        const state = { ...history.state };
+        delete state.frameLinkOrigin;
+        history.replaceState(state, '');
+      }
+      nativeNavigation = false;
+      rememberPosition();
+      boundNativeScroll();
     });
   };
+  browserNavigation?.addEventListener('navigate', event => {
+    const { destination, hashChange, navigationType } = event as Event & {
+      destination: { sameDocument: boolean };
+      hashChange: boolean;
+      navigationType: string;
+    };
+    // Remove the clip before the browser computes the restored scroll position.
+    if (destination.sameDocument && (hashChange || navigationType === 'traverse')) releaseBoundary();
+  });
   window.addEventListener('hashchange', restoreNavigation);
   window.addEventListener('popstate', restoreNavigation);
   window.addEventListener('pagehide', () => { activeTouches = 0; scrollInProgress = false; cancel(); select(); releaseBoundary(); });

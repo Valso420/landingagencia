@@ -36,18 +36,23 @@ const contactPending = !email && !whatsapp && !instagram && phones.length === 0;
   <ConsultationFooter compact />
 </BaseLayout>
 <script>
+  import { resolveContactContext } from '../lib/contact-context';
+
   const content = document.querySelector<HTMLElement>('.contact-content');
   const selected = document.querySelector<HTMLElement>('#selected-destination');
   const backLink = document.querySelector<HTMLAnchorElement>('#back-destination');
   if (content && selected && backLink) {
     const catalogue: { slug: string; name: string }[] = JSON.parse(content.dataset.destinations ?? '[]');
     const categories: { slug: string; name: string }[] = JSON.parse(content.dataset.categories ?? '[]');
-    const parameters = new URLSearchParams(window.location.search);
-    const origin = parameters.get('origen') === 'inicio' ? 'inicio' : 'destinos';
-    const destination = catalogue.find(item => item.slug === parameters.get('destino'));
-    const category = categories.find(item => item.slug === parameters.get('categoria'));
-    const trip = destination ?? category;
+    const trip = resolveContactContext(window.location.search, catalogue, categories);
     if (trip) {
+      selected.textContent = `${trip.label} de tu consulta: ${trip.name}`;
+      selected.hidden = false;
+      backLink.href = trip.backHref;
+      backLink.textContent = `← Volver a ${trip.name}`;
+      for (const link of document.querySelectorAll<HTMLAnchorElement>('.site-header [data-header-contact]')) {
+        link.href = trip.contactHref;
+      }
       const emailLink = content.querySelector<HTMLAnchorElement>('[data-inquiry-email]');
       const whatsappLink = content.querySelector<HTMLAnchorElement>('[data-inquiry-whatsapp]');
       if (emailLink) emailLink.search = '?subject=' + encodeURIComponent(`Consulta de viaje: ${trip.name}`);
@@ -58,17 +63,6 @@ const contactPending = !email && !whatsapp && !instagram && phones.length === 0;
           whatsappLink.href = url.href;
         }
       }
-    }
-    if (destination) {
-      selected.textContent = `Destino de tu consulta: ${destination.name}`;
-      selected.hidden = false;
-      backLink.href = `/destinos/${encodeURIComponent(destination.slug)}/?origen=${origin}`;
-      backLink.textContent = `← Volver a ${destination.name}`;
-    } else if (category) {
-      selected.textContent = `Categoría de tu consulta: ${category.name}`;
-      selected.hidden = false;
-      backLink.href = `${origin === 'inicio' ? '/' : '/destinos/'}#region-${encodeURIComponent(category.slug)}`;
-      backLink.textContent = `← Volver a ${category.name}`;
     }
   }
 </script>

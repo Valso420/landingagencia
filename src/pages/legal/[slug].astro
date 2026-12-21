@@ -10,7 +10,7 @@ export function getStaticPaths() {
 
 type Props = LegalPage;
 const { slug, title } = Astro.props;
-const { businessName, cuit, address, openingHours, rnavNumber } = agency.legal;
+const { businessName, cuit, address, openingHours, consumerService, rnavNumber } = agency.legal;
 const { email, phones, whatsapp, instagram } = agency.contact;
 const details = [
   { label: 'Razón social', value: businessName },
@@ -22,6 +22,11 @@ const details = [
   ...phones.map(phone => ({ label: 'Teléfono', value: phone, href: `tel:${phone}` })),
   { label: 'WhatsApp', value: whatsapp && 'Consultar por WhatsApp', href: whatsapp },
   { label: 'Instagram', value: instagram && 'Ver perfil', href: instagram },
+  { label: 'Área responsable de atención al consumidor', value: consumerService?.area },
+  ...(consumerService?.channels ?? []).map(channel => ({
+    label: 'Consultas y reclamos', value: channel.label, href: channel.href,
+  })),
+  { label: 'Horarios de consultas y reclamos', value: consumerService?.hours },
 ].filter(item => item.value);
 const sections = slug === 'datos-de-la-agencia' ? [] : legalDocuments[slug];
 ---
