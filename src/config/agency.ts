@@ -32,7 +32,7 @@ export const agency: AgencyConfig = {
     businessName: null,
     cuit: null,
     address: null,
-    openingHours: null,
+    openingHours: 'Lunes a viernes de 9 a 18 h',
     consumerService: null,
     rnavNumber: null,
     dataFiscal: null,
